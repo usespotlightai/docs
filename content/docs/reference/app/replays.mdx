@@ -2,7 +2,7 @@
 type: reference
 icon: BookText
 title: Replays
-description: How Spotlight keeps and refreshes a station's replay set, what a set is made of, task results and their reasons, the judge's `guidance` field, success with its range, gains, side-by-side judging, a set's health, calibration, the replay with the answer, regressions, why a run cannot be replayed, spend and ceilings, and how a replay run differs from a task run.
+description: How Spotlight keeps and refreshes a station's replay set, what a set is made of, task results and their reasons, judging against the accepted change, the judge's `guidance` field, success with its range, gains, side-by-side judging, a set's health, calibration, the replay with the answer, regressions, why a run cannot be replayed, spend and ceilings, and how a replay run differs from a task run.
 ---
 
 A [replay](/docs/reference/glossary#replay) runs a work station's past task
@@ -32,7 +32,7 @@ original run turned out decides which runs a
 ### Outcomes
 
 How an original run turned out comes from
-[people's verdict](/docs/reference/app/tasks-runs-and-the-inbox#agreement) on
+[people's verdict](/docs/reference/app/tasks-runs-and-the-inbox#peoples-verdict) on
 it, from how it ended, and from whether a person answered it. The first row
 that applies decides.
 
@@ -58,7 +58,8 @@ A refresh reads the station's 100 newest ended task runs and changes the set:
 | Change | Which runs |
 | --- | --- |
 | Takes out | Runs in the set that ended more than 90 days ago, and runs of a task that a search's [reflection](/docs/reference/app/searches#reflections) blamed on the task itself, unless a later reflection gave the task another cause. |
-| Adds | Up to 30 runs in the set in all: the newest run of each task that has no run in the set, among the runs that can be replayed and ended within 90 days. A task that a reflection blamed on the task itself is not added. |
+| Takes out | Runs of a task with no [accepted change](#judging). |
+| Adds | Up to 30 runs in the set in all: the newest run of each task that has no run in the set, among the runs that can be replayed, ended within 90 days, and whose task has an accepted change at the station. A task that a reflection blamed on the task itself is not added. |
 
 Runs are added one at a time: the outcome among "Accepted", "Sent back",
 "Asked a person" and "Failed" that the set, with the runs added so far, has
@@ -100,28 +101,53 @@ task over to `review`, or with no word, at its end is scored by its check and
 judge. A repeat is
 unscored when nothing could score it: it could not be replayed or started, its
 replay stopped or reached its ceiling first, its checks or judging could not
-give an answer, nothing scores the station, or it failed before the agent
-began or for another reason outside the candidate. Unscored and pending
+give an answer, or it failed before the agent began or for another reason
+outside the candidate. Unscored and pending
 repeats never count against the candidate.
 
-A run is scored by the candidate's own station block:
+A run is scored by the judge, and by the candidate's own station block:
 
 | Scored by | When | Passes |
 | --- | --- | --- |
 | Its checks | The block sets `diffs: true` and a `check`. | The check passes on every layer of the run's change stack. |
-| Its judge | The block has a `judge`. Every replay run is judged, whatever the judge's `sample`. | At least the judge's `passThreshold` of its claims met. |
+| The judge | Always. See [Judging](#judging). | The replay does what the accepted change did, and, when the block has a `judge`, meets at least `passThreshold` of its claims. |
 
-With both, a run must pass both. When the original run's
-[outcome](#outcomes) is Accepted, the judge is also given the
-original's change, and judges the replay against it. The judge is told the run
-is a replay. It grades the work the run produced, its changes and the plan,
-findings or note in its steps, as if every effect the replay blocked had
-succeeded: a push, a pull request, a review comment or message, a tool or MCP
-server call. It never counts a blocked effect, its failure or its absence
-against the run. What the judge says of a replay is
-not a run's
-[judge verdict](/docs/reference/app/tasks-runs-and-the-inbox#judge-verdict): it
-counts in no agreement, alert or Insights figure of the team's runs.
+With checks, a run must pass both.
+
+### Judging
+
+The judge compares each replay run with the change people accepted for its
+task. The accepted change belongs to the task's latest run at the station
+whose [outcome](#outcomes) is Accepted. It is the first of these that has a
+change:
+
+| Accepted change | What it holds |
+| --- | --- |
+| The pull request | For each repository, the pull request diff as last pushed after that run, with the fixes people pushed after the agent. A repository that nobody pushed to keeps the change of that run. |
+| The accepted run | The change of that run, as the agent made it. |
+
+Spotlight keeps the accepted change as it was when the run was added to the
+replay set. Later pushes do not change it, so every baseline and candidate
+replayed from the set is compared with the same change.
+
+A task with neither has no accepted change, and its runs are not added to the
+set. A replay run is unscored with
+`Judge could not judge it: the task has no accepted change to compare with.`
+when its run is no longer in the set, or when the kept pull request diff was
+deleted.
+
+The judge asks one question of every replay run: `Does the candidate’s change
+do what the accepted change did?` When the candidate's station block has a
+[`judge`](/docs/reference/terraform/line#judge-fields), the judge then checks
+each of its claims on its own. The run passes when the answer to the question
+is yes and, with claims, the share of the question and the claims met is at
+least `passThreshold`. With no claims, the question alone decides.
+
+The judge is told the run is a replay. It grades the work the run produced,
+its changes and the plan, findings or note in its steps, as if every effect
+the replay blocked had succeeded: a push, a pull request, a review comment or
+message, a tool or MCP server call. It never counts a blocked effect, its
+failure or its absence against the run. Live task runs are never judged.
 
 The reason is the first reason of a repeat that shows the result: a repeat
 that succeeded for `succeeded`, one that failed for `failed` and `mixed`, and
@@ -144,7 +170,6 @@ one that went unscored for `unscored`. It reads `<reason>.`, or
 | `judged` | `Judge passed it` | The judge's reason |
 | `judge-failed` | `Judge failed it` | The judge's reason |
 | `unjudged` | `Judge could not judge it` | [Why](#judging-failures) |
-| `nothing-judges` | `The station has no check or judge` | |
 
 Without a reason to show, the side reads `Checks passed.`, `The run failed.`,
 `The repeats did not agree.`, `Nothing scored the run.`, `The replay has not
@@ -203,9 +228,10 @@ A replay's checks run as a station's checks do. See
 | Code | Detail |
 | --- | --- |
 | `unavailable` | `no judge model was available` |
-| `unreadable-rubric` | `the claims of the judge could not be read`. Also when the replay's candidate is gone or has no judge. |
+| `no-reference` | `the task has no accepted change to compare with` |
 | `no-evidence` | `there was nothing to judge` |
 | `request-failed` | `the judge request failed` |
+| `insufficient-credits` | `the judge model account has no credits` |
 | `unreadable` | `the answer of the judge could not be read` |
 | `ungrounded` | `the judge cited nothing that the run did` |
 | `errored` | `judging failed` |
@@ -234,8 +260,7 @@ Spotlight drops the `guidance` field when it:
   counts as a sentence too.
 
 These judgings give no `guidance` field: the second judging of a change when a
-replay [calibrates the set](#calibration), a run's own
-[judging](/docs/reference/app/tasks-runs-and-the-inbox#judge-verdict), and
+replay [calibrates the set](#calibration), and
 [side-by-side](#side-by-side) judging.
 
 ### Success
@@ -268,8 +293,8 @@ one it started under.
 
 ## Side by side
 
-A replay whose candidate has a judge, and that keeps a
-[reference replay](#reference-replays) to set its changes beside, is set beside
+A replay that keeps a
+[reference replay](#reference-replays) to set its changes beside is set beside
 it, task by task, once the replay has finished. Baselines and replays with the
 answer are never set side by side, nor is a replay that was stopped or reached
 its ceiling. Each repeat of a task is set beside the reference replay's repeat
@@ -279,9 +304,9 @@ with the same number, or else its first repeat, when all of these are true:
   result.
 - People accepted the original run's change: its [outcome](#outcomes) is
   Accepted.
-- Both replays are judged under the same claims version.
+- Both replays are judged under the same claims, or both with none.
 
-The judge is given the claims of the replay's own candidate, the task's title and description, the two changes as hunks labelled
+The judge is given the claims of the replay's own candidate, if any, the task's title and description, the two changes as hunks labelled
 A and B, and the accepted change, which is neither. The changes are cut at
 60,000 characters, and each hunk at 200 lines. It is not told which change is
 the replay's. It answers `A`, `B` or a tie, with 1 to 5 reasons, each citing 1
@@ -318,7 +343,6 @@ when a check found a problem. A check not yet measured stops no search.
 | [Room to improve](#room-to-improve) | The newest finished [replay with the answer](#replay-with-the-answer) of the live config, against the live replay that started it. | The answer does not do clearly better. | `no-headroom` |
 | Judge agreeing with itself | The newest finished replay of the live config over every run of the set that [calibrated the set](#calibration). | The judge passed or failed the same change alike less than 80% of the time. | `judge-unstable` |
 | Flaky checks | The same replay. | The check passed once and failed once on at least one change. | `flaky-checks` |
-| [Judge agreeing with people](#judge-agreeing-with-people) | Insights, for the claims and pass threshold of the live config. Read only when the live config has a judge. | The judge's state is `failing`. | `judge-disagrees-with-people` |
 
 The live config's success over the whole set also decides a search's
 [aim](/docs/reference/app/searches#aims): above 95%, a search aims for the
@@ -379,7 +403,7 @@ changes while it is queued or running, Spotlight stops it.
 ### Calibration
 
 A calibration is a replay of the live config over the whole set that also
-measures the set's noise, the judge's agreement with itself and flaky checks.
+measures the set's noise, whether the judge gives the same verdict twice, and flaky checks.
 The first search on a set calibrates it in its replay of the live config, when
 both are true:
 
@@ -404,26 +428,6 @@ finishing then starts the replay with the answer.
 A search that calibrates the set starts before the set's health is measured,
 so the health checks apply from the next search.
 
-### Judge agreeing with people
-
-Spotlight reads the judge's
-[agreement with people](/docs/reference/app/tasks-runs-and-the-inbox#agreement)
-for the live config's claims version, as Insights measures it, and gives the
-judge one of three states:
-
-| State | When |
-| --- | --- |
-| `qualified` | The judge is qualified. |
-| `unmeasured` | Fewer than 10 runs have both verdicts, Cohen's kappa cannot be worked out, as when every verdict so far is the same, or Insights has not yet measured the live config's claims version. |
-| `failing` | Cohen's kappa is below `min_agreement`, or the claims cannot be read. |
-
-A `failing` judge skips a search as `judge-disagrees-with-people`, and fails a
-[replay check](/docs/reference/api/replay-checks#results). An `unmeasured`
-judge stops no search and fails no check. A config pull request and the
-[replay command](/docs/reference/cli/replay-command#output) say when the judge
-is `failing` or `unmeasured`, because their scores come from the verdicts of
-that judge.
-
 ## Reference replays
 
 A replay's reference replay is the replay of the set it is compared with. Its
@@ -445,7 +449,8 @@ compared with, and the next replay check of the set starts a new one.
 A task regressed when this replay is clearly worse on it than the reference
 replay, or when the judge found clearly fewer claims met on this replay. Either
 is enough: a task whose repeats all succeeded still regresses when the judge
-found clearly fewer claims met on it.
+found clearly fewer claims met on it. The reference question counts as a claim
+in this share.
 
 "Clearly worse" takes the noise of each side into account. Spotlight counts
 the scored repeats that succeeded and failed on each side. From these counts,
@@ -472,9 +477,8 @@ A task can regress only once every
 repeat of it, on both sides, has ended and has its result. A repeat that has
 neither a scored result nor a judge's verdict cannot make a task regress.
 
-Shares of claims met are compared only when both runs were judged, under the
-same claims version, and either both or neither against the original's accepted
-change.
+Shares of claims met are compared only when both runs were judged under the
+same claims.
 
 ## Why a run cannot be replayed
 

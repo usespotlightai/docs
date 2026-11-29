@@ -2,7 +2,7 @@
 type: reference
 icon: BookText
 title: Agent commands
-description: The spotlight commands an agent runs inside its sandbox to hand a task over, reply to a review comment, read a trace or a station's history, recall, propose and retire team memories, see memories about the paths it uses, propose a search candidate, record why a stalled search's tasks fail, and find, read and use tools.
+description: The spotlight commands an agent runs inside its sandbox to hand a task over, reply to a review comment, read a trace or a station's history, recall, propose and retire team memories, see memories about the paths it uses, propose a search candidate, record why a stalled search's tasks fail, check a maintenance task's new check against history, and find, read and use tools.
 ---
 
 An agent runs these commands from anywhere in its sandbox. Each one talks to
@@ -20,6 +20,7 @@ spotlight forget <handle> --because <text>
 spotlight hook post-tool-use
 spotlight candidate --name <name> --hypothesis <text | @file> <station.json | ->
 spotlight cause --task <task> --cause config|task|judge|check|infra --evidence <text | @file> [--suggestion <text | @file>]
+spotlight maintenance check [--overlay <path>]... [--base <ref>] -- <command>...
 spotlight tools
 spotlight tools search "<words>" [--limit <n>]
 spotlight tools describe <tool>
@@ -259,7 +260,7 @@ removed first.
 | File | Contains |
 | --- | --- |
 | `index.md` | A table of the runs: each run, linked to its journal, then its task's title, config, ending, checks, the human action, the pull request state, the run number, cost, steps, duration and start. A run with no recorded outcome shows its state as its ending. A run whose usage is unknown shows `unknown` as its cost and steps. Then each config, oldest first: its fingerprint, its file, how many of the runs used it, what changed since the config before it, and the prompt's change as a diff. |
-| `configs/<fingerprint>.yml` | One config, as YAML: `fingerprint`, `harness`, `model`, `effort`, `image`, `profile`, `repositories`, `skills`, `tools`, `decisions`, `memories`, `judge` and `prompt`. `judge` contains `rubricHash`, `sample` and `minAgreement`, or is `null`. |
+| `configs/<fingerprint>.yml` | One config, as YAML: `fingerprint`, `harness`, `model`, `effort`, `image`, `profile`, `repositories`, `skills`, `tools`, `decisions`, `memories`, `judge` and `prompt`. `judge` contains `rubricHash`, or is `null`. |
 | `runs/<run>/journal.md` | The run's steps and spans: each step's text, a tool's input and output, and each file change as a diff. A run whose usage is unknown shows `cost: unknown`. |
 | `runs/<run>/outcome.json` | `runId`, `taskId`, `fingerprint` and `outcome`, which is `null` for a run with no recorded outcome. |
 | `runs/<run>/diff.patch` | The run's file changes as a unified diff. Written only for a run that changed files. Files are taken in the order they were first changed. A file whose text before and after is over 256,000 characters together, or does not fit in what is left of the run's 1,000,000 characters of changed-file text, is listed as `Omitted <path>: too large to send whole`. |
@@ -597,6 +598,118 @@ Recording another cause for the task replaces this one.
 ```bash
 spotlight cause --task a17c4e02-9b3d-4f61-8e5a-0c2d7b9f4a13 --cause judge --evidence @evidence.md --suggestion "Drop the claim that requires tests."
 ```
+
+## spotlight maintenance
+
+Commands for a run on a [maintenance task](/docs/reference/glossary#maintenance-task):
+a task that fixes the cause of a [pattern](/docs/reference/glossary#pattern)
+of corrections. See
+[Fix the mistakes people keep correcting](/docs/maintenance/fix-the-mistakes-people-keep-correcting).
+
+### spotlight maintenance check
+
+```text
+spotlight maintenance check [--overlay <path>]... [--base <ref>] -- <command>...
+```
+
+Runs a command, such as a linter or a test, on the code before and after each
+fix that people made for the pattern, to show whether a new check catches the
+mistake, and records the result in Spotlight.
+
+The command and its arguments come after `--`. `spotlight maintenance` alone
+prints its help, as `spotlight help maintenance` does.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--overlay <path>` | The files the task branch changed since `--base`, and untracked files, except the files the corrections name | A file or folder of the new check to copy onto the code before and after each fix. Repeat it for more than one. Each must be inside a clone of a corrected repository. |
+| `--base <ref>` | The merge base with `origin/HEAD`, else `origin/main`, else `origin/master` | Where the task branch began. |
+
+```bash
+spotlight maintenance check -- npx oxlint src
+spotlight maintenance check --overlay oxlint/no-swallowed-errors.js -- npx oxlint src
+```
+
+#### What it does
+
+It reads the corrections behind the pattern that the run's task fixes, from
+the run's loopback server, which the runner passes to
+`GET /api/runs/{runId}/maintenance/corrections`. A correction with a
+repository and a commit before and after the fix, as from a person's push, is
+checked. Its corrected paths are the file it names, or else the files changed
+between the two commits.
+
+For each such correction, and for each of the two commits:
+
+1. It checks out the commit as a git worktree of the repository's clone, and
+   runs the repository's `setup` command there.
+2. It runs the command. The corrected paths that the output names, when the
+   command fails, are the baseline: what the old checks report already.
+3. It copies the overlay onto the worktree, and runs the command again.
+4. A corrected path that the output now names, and that the baseline did not,
+   is a new failure.
+
+The output names a path when it prints the whole path, or the end of it from
+a folder down, as a tool that prints paths from its own package does. For
+`packages/api/src/a.ts`, the output may name `src/a.ts`, but the file name
+`a.ts` alone does not count. A shorter end counts only when no other file in
+the worktree ends the same way: when `packages/web/src/a.ts` also exists,
+only `api/src/a.ts` or the whole path names the file.
+
+A correction with no pair of commits is not checked. A result names at most
+100 paths: the first 100, in the order the check found them. A path of more
+than 1,000 characters is left out. The result counts the paths it left out,
+and the summary ends the list with `and <n> more`.
+
+| Result | Shown | When |
+| --- | --- | --- |
+| `caught` | `Caught` | The command newly fails on the code before the fix, and not after it. |
+| `too-wide` | `Too wide` | The command newly fails on the code after the fix. |
+| `missed` | `Missed` | The command newly fails on neither. |
+| `not-checkable` | `Not checkable` | The correction has no pair of commits. |
+
+It then records the results with
+`POST /api/runs/{runId}/maintenance/checks`, the same way. The pattern's card on the
+[Patterns tab](/docs/reference/app/insights#patterns) shows the totals under
+"History check", and each correction shows its result.
+
+#### Output
+
+It prints a summary in Markdown, for the pull request's description:
+
+```text
+Checked 3 corrections with `npx oxlint src` for the pattern "Errors are swallowed in catch blocks":
+
+- Caught in acme/api at src/jobs/retry.ts: Don't swallow the error here.
+- Caught in acme/api at src/http/client.ts
+- Not checkable: Please log the error before you return.
+
+Caught 2, missed 0, too wide 0, not checkable 1.
+```
+
+Each line gives the result, the repository, the paths and the first line of
+the correction's text, as far as each is known. The totals come from
+Spotlight.
+
+#### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | It checked the corrections and recorded the results, whatever they were. |
+| `1` | It could not check or record them. The message says why. |
+
+#### Errors
+
+| Message | Cause |
+| --- | --- |
+| `put the command after --` | No `--` in the arguments. The usage follows. |
+| `say which command to run after --` | Nothing after `--`. The usage follows. |
+| `put the command after --, not "<word>" before it` | An argument that is not a flag comes before `--`. |
+| `no run to check from: spotlight runs inside a Spotlight workspace` | `SPOTLIGHT_AGENT_API_URL` or `SPOTLIGHT_AGENT_API_TOKEN` is not set. |
+| `No run <runId> held by this runner, or it fixes no correction pattern.` | `404`. The run's task is not a maintenance task. |
+| `--overlay <path> is outside the clones of the corrected repositories` | An overlay is not in a clone of a repository that a correction names. |
+| `find where the branch in <clone> began: none of origin/HEAD, origin/main, origin/master is there; name it with --base` | No default base is in the clone. |
+| `the setup of <repository> failed at <commit>: <error>` | The repository's `setup` failed in a worktree. The last 20 lines of its output follow. |
+
 
 ## spotlight tools
 

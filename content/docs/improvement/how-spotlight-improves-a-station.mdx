@@ -2,7 +2,7 @@
 type: concept
 icon: Lightbulb
 title: How Spotlight improves a station
-description: What a team sets up once, how a person asks for a test of a change, how Spotlight keeps a replay set and searches for a better config of each work station, which candidate becomes a config pull request, what happens to that pull request, and when the inbox asks a person to act.
+description: What a team sets up once, how a person asks for a test of a change, how Spotlight keeps a replay set and searches for a better config of each work station, which candidate becomes a config pull request, what happens to that pull request and how its outcome is measured, and when the inbox asks a person to act.
 ---
 
 A work station gets better when its config gets better: its prompt, its model,
@@ -28,11 +28,12 @@ reasons for it. The rules and texts are in
 ## Set it up once
 
 Automatic improvement is on by default. A line without a `search` block
-searches each of its work stations with the defaults. Three things decide
-whether a search can give a result:
+searches each of its work stations with the defaults. The judge scores every
+replay against the change people accepted for its task, so a station needs no
+setup to be scored. A station's `check` and its
+[judge's claims](/docs/improvement/add-claims-to-a-stations-judge) add to
+that score. Two things decide whether a search can give a result:
 
-- The station has a [judge or a check](/docs/improvement/set-a-stations-judge-and-alerts).
-  Without one of them, a replay cannot say whether a config did better.
 - The line has a [`source`](/docs/reference/terraform/line#source-fields)
   block, which names the repository and file of its Terraform. Spotlight opens
   its pull requests there.
@@ -62,7 +63,9 @@ from the station's newer runs:
 - and just before a search of the set starts.
 
 A refresh takes out runs that ended more than 90 days ago, and adds the newest
-run of each task that has no run in the set. When it can choose, it adds runs
+run of each task that has no run in the set. It adds only tasks with a change
+that people accepted, because the judge scores each replay against that
+change. When it can choose, it adds runs
 whose outcome the set has few of, so that the set does not hold only runs that
 went well, or only runs that failed. The set has one run of each task. A
 refresh also takes out a task that a search found to be the cause of its own
@@ -98,7 +101,7 @@ Spotlight starts a search of a work station for three reasons:
 
 - The `period` of the search policy ran out since the station's last search
   started. By default, this is 7 days.
-- One of the station's [alerts](/docs/improvement/set-a-stations-judge-and-alerts#set-alerts)
+- One of the station's [alerts](/docs/improvement/set-a-stations-alerts)
   fired, and the policy has `on_alert` set. An alert does not wait for the
   period, but it waits for the `cooldown`, by default 3 days after the last
   search started.
@@ -146,8 +149,7 @@ runs may have shaped the candidates. The live config can also leave no room to
 improve on the set, until harder tasks come in. Spotlight says nothing about
 these reasons.
 
-The others need a person. The station has no judge and no check, the search
-ceiling is too low to replay each task once per candidate, no runner can start
+The others need a person. The search ceiling is too low to replay each task once per candidate, no runner can start
 the search agent's harness, success moves too much between repeats of the same
 runs, the judge does not give the same verdict twice, or the check flips on the
 same change. For each of these, Spotlight sends the team an inbox notice that
@@ -235,6 +237,18 @@ In the docs' view, the person who merged it, or who changed the line, knows
 already. See
 [Config pull request states](/docs/reference/app/searches#config-pull-request-states).
 
+## The outcome after the merge
+
+A merged pull request changes the station, and its live runs then show how
+the change does on the team's work. After 10 runs on the new config that
+people decided, Spotlight compares them with the runs before the change and
+gives each measure it can compare a verdict: better, worse or no clear
+difference. It
+comments on the pull request with the verdict, and sends the team a notice
+when a measure got worse. The same happens for a change that a person made in
+Terraform. See
+[Why every config change gets an outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict).
+
 ## What a person does
 
 The inbox speaks to the team only when a person must act, and to a person who
@@ -249,7 +263,9 @@ asked for a test when their change did not hold up:
 - Spotlight could not open the pull request. The notice gives the reason, such
   as a line with no `source` block.
 - Spotlight cannot search the station, for a reason only a person can fix,
-  such as no judge and no check.
+  such as a search ceiling that is too low.
+- A config change made the station's live runs worse. See
+  [The outcome after the merge](#the-outcome-after-the-merge).
 - A search ended with no pull request after it stalled, looked into why its
   tasks fail, and found causes outside the config: the judge, the check, what
   the run needed around the work, or the task itself. The notice has one point
@@ -278,6 +294,7 @@ gives the reasons the repository stays the record.
 
 - [Why a search holds tasks out](/docs/improvement/why-a-search-holds-tasks-out)
 - [Why changes are replayed on past tasks](/docs/improvement/why-changes-are-replayed-on-past-tasks)
+- [Why every config change gets an outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict)
 - [Searches](/docs/reference/app/searches)
 - [Replays](/docs/reference/app/replays)
 - [`search` fields](/docs/reference/terraform/line#search-fields)
