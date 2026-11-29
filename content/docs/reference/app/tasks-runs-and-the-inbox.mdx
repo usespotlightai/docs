@@ -2,7 +2,7 @@
 type: reference
 icon: BookText
 title: Tasks, runs and the inbox
-description: Task fields and states, notes, handovers and moves, run states, run endings, failure codes, configs, spend, a station's judge and alerts, station outcomes, the inbox and its notices, judge disagreements, memory reviews, station alerts, approvals, chats and attachments.
+description: Task fields and states, notes, handovers and moves, run states, run endings, failure codes, configs, spend, people's verdict, a station's judge and alerts, station outcomes, the inbox and its notices, memory reviews, station alerts, approvals, chats and attachments.
 ---
 
 A task is at one station of a line. Runs work it; people answer it from the
@@ -20,6 +20,7 @@ inbox. The terms are defined in the [glossary](/docs/reference/glossary).
 | Assignee | The person whose inbox the task's conversations reach, and the one person the task waits on. A task created by a person is assigned to them. A task that a happening opens is assigned to the member that `opens.assignBy.email` names, else to the line's [`defaultAssignee`](/docs/reference/terraform/line#line-fields), else to nobody. See [Questions for the team](#questions-for-the-team). |
 | Followers | Every person who wrote in the task's conversation, as the author or a co-author of a note. See [Following](#following). |
 | Created by | The person who created the task, if a person did. |
+| Maintenance pattern | On a [maintenance task](/docs/reference/glossary#maintenance-task) only: the summary of the pattern it was filed to fix, linked to the pattern's page. Hovering shows `Fixes a mistake people corrected: <n> corrections on <m> tasks`. |
 | Attachments | Files given with the task. See [Attachments](#attachments). |
 | Pull request | The pull request the task opened, or the one it reviews. |
 | Marks | The handles the task is known by outside Spotlight. See [GitHub events](/docs/reference/events/github-events#marks). |
@@ -592,7 +593,7 @@ config. A chat's run records none.
 | Skills | Each team and catalog skill enabled, with a SHA-256 of its files. Built-in skills are left out. |
 | Tools | The tools the station enables, with the tools of its skills. |
 | Decisions, memories | Whether the station asks its agent to record decisions and to propose memories. |
-| Judge | The SHA-256 of the judge's claims and pass threshold, its `sample` and its `minAgreement`, when the station has a [judge](/docs/reference/terraform/line#judge-fields). The station's alerts are not part of the config. |
+| Judge | The SHA-256 of the judge's claims and pass threshold, when the station has a [judge](/docs/reference/terraform/line#judge-fields) block. The station's alerts are not part of the config. |
 
 The run's [config fingerprint](/docs/reference/glossary#config-fingerprint) is
 a SHA-256 of these parts. The task's title, description and marks are not part
@@ -620,7 +621,7 @@ changes:
 | Skill | `Skill <key> added`, `Skill <key> removed`, `Skill <key> changed` |
 | Tool | `Tool <name> added`, `Tool <name> removed` |
 | Decisions, memories | `Decisions on`, `Decisions off`, `Memories on`, `Memories off` |
-| Judge | `Judge added`, `Judge removed`, `Judge claims changed`, `Judge sample <was> → <now>`, `Judge min agreement <was> → <now>`, with sample and minimum agreement as percentages |
+| Judge | `Judge added`, `Judge removed`, `Judge claims changed` |
 
 For example: `Effort high → xhigh`.
 
@@ -699,65 +700,13 @@ What each harness reports:
 | `codex` | Input, output and cache read, from the last request of each turn only, so its counts are lower than what the turn used. Cache write is not reported. |
 | `cursor` | Not confirmed. |
 
-### Judging
+### People's verdict
 
-When a task's run ends at a station with a
-[judge](/docs/reference/terraform/line#judge-fields), the run is judged if all
-of these are true:
-
-- It ended Completed or Stopped. Runs with any other
-  [ending](#run-endings) are not judged.
-- Its task still exists.
-- It falls in the judge's `sample`. Whether a run falls in it is worked out
-  from the run's id, so it never changes. A `sample` of 1 judges every run, and
-  0 none.
-- Its claims can be read.
-- It has not been judged before. A run is judged once, unless
-  [re-judging after a claims change](#re-judging-after-a-claims-change)
-  judges it again.
-
-At most 4 runs are judged at once. The judge reads the task's title (up to 300
-characters) and description (up to 4,000), the run's steps from every attempt,
-and the hunks of its file changes, each file compared from before its first
-change to after its last, with 3 lines of context.
-
-| Evidence | What the judge reads |
-| --- | --- |
-| Steps | The latest, up to 80,000 characters together. A step's text is cut at 4,000 characters, and a tool's input and output at 2,000 each. |
-| Hunks | The first that fit in 60,000 characters together. A hunk is cut to its first 200 lines, followed by `… <n> more lines`, and each line at 500 characters. A hunk that does not fit is skipped, and the ones after it are still tried. A hunk is named `<path>#<n>`, counting from 1. |
-
-The judge is told how many steps and hunks were left out.
-
-The judge answers each claim, in order, met or not, with 1 to 3 reasons of its
-own. Each reason is up to 1,000 characters and cites 1 to 10 steps, by their
-number in the run's journal, or hunks, by name. A step's number is
-(attempt − 1) × 1,000,000 + its position in that attempt's journal, as for
-[decisions](/docs/reference/app/change-stacks-and-decisions#fields). A reason citing a step or hunk
-the judge did not read is dropped. The judge is told that a claim the steps and
-hunks do not show to be true is not met.
-
-The score is the share of claims met, and each claim keeps its result and its
-reasons. The run passes when the share is at least the judge's
-`passThreshold`; this pass or fail is the judge's verdict. A score is recorded
-against the claims version: the SHA-256 of the claims and the pass threshold
-together.
-
-| Failure | When | Tried again |
-| --- | --- | --- |
-| `no-evidence` | The run left no steps and no hunks. | no |
-| `request-failed` | The request to the model failed. | up to 4 attempts, from 30 seconds to 10 minutes apart |
-| `unreadable` | The answer could not be read, did not answer each claim once, in order, or gave a claim no reasons or more than 3. | up to 3 attempts, from 30 seconds to 5 minutes apart |
-| `ungrounded` | Half or fewer of any one claim's reasons cited what the judge read. | up to 3 attempts, from 30 seconds to 5 minutes apart |
-| `errored` | Another error. | up to 4 attempts, from 30 seconds to 10 minutes apart |
-
-A run whose judging failed shows no score.
-
-### Agreement
-
-Agreement compares the judge's verdict with people's verdict on the same run.
-People's verdict comes from what people do with the run. Spotlight does not
-ask anyone for it. The same verdict gives a run's
-[resolution](#run-resolution) and its
+People's verdict on a run comes from what people do with the run. Spotlight
+does not ask anyone for it. The same verdict gives a run's
+[resolution](#run-resolution), the
+[outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict) of a
+config change, and a run's
 [outcome in replays](/docs/reference/app/replays#outcomes). A run's people's
 verdict comes from its deciding action when that is Accepted (on a run that
 ended Completed or Stopped), Sent back or Held as wrong. Otherwise it comes from
@@ -769,62 +718,16 @@ its task's pull requests:
 | Its task's pull requests | All merged | – |
 
 Accepting a run that failed, ran out, was cancelled or was superseded gives no
-verdict: such a run left no work to pass, and the judge never judges it.
+verdict: such a run left no work to pass.
 
 A merge passes only the station's last completed run on the task. A run that
 did not complete, and a run that a later completed run of the same station on
 the task followed, get no verdict from the pull request. A
 pull request closed without a merge gives no verdict: it can close for a
-reason that says nothing about the run, such as a feature that is no longer
-wanted, or another pull request that took its place.
+reason that says nothing about the run, such as a feature that nobody wants
+any more, or another pull request that took its place.
 
-Approving or dismissing an approval is never the human action of a run. A verdict from
-[re-judging after a claims change](#re-judging-after-a-claims-change) is a
-judge's verdict like any other, so its run counts when it also has people's
-verdict.
-
-Agreement is measured from the station's latest 500 judge verdicts, across
-claims versions, grouped by version, from the runs with both verdicts. The
-measure is Cohen's kappa of the judge's verdicts against people's, and it
-decides whether the judge is qualified. The station's [Judge tab](#judge-tab)
-shows it with two more statistics:
-
-| Statistic | What it is |
-| --- | --- |
-| Cohen's kappa | The agreement of the two verdicts beyond what chance would give. 1 is perfect agreement. |
-| Same verdict | The share of runs where both verdicts are the same, agreement by chance included. |
-| F1 score | Twice the runs both passed, over the runs the judge passed plus the runs people passed. |
-
-Statistics are shown to two decimals, and "Same verdict" as a percentage.
-A statistic that cannot be worked out reads `–`.
-
-Cohen's kappa carries a reading:
-
-| Cohen's kappa | Reads |
-| --- | --- |
-| 0.81 or more | Almost perfect |
-| 0.61 to below 0.81 | Substantial |
-| 0.41 to below 0.61 | Moderate |
-| 0.21 to below 0.41 | Fair |
-| 0.01 to below 0.21 | Slight |
-| Below 0.01 | No better than chance |
-
-The judge's verdicts show only when the station's current claims version is
-qualified:
-
-| Calibration | When | Reads |
-| --- | --- | --- |
-| Qualified | At least 10 runs have both verdicts, and Cohen's kappa is at least the judge's `minAgreement`. | `Qualified. Cohen’s kappa: <value> over <n> runs. Minimum required: <minAgreement>` |
-| Hidden: too few runs | Fewer than 10 runs have both verdicts. | `Judge verdicts are hidden until 10 runs have a verdict from the judge and from people. Runs so far: <n>.` |
-| Hidden: no agreement | Cohen's kappa cannot be worked out, as when every verdict so far is the same. | `Judge verdicts are hidden. Agreement cannot be measured while every verdict is the same.` |
-| Hidden: below minimum agreement | Cohen's kappa is below `minAgreement`. | `Judge verdicts are hidden. Cohen’s kappa: <value>. Minimum required: <minAgreement>.` |
-| Hidden: unreadable claims | The station's claims cannot be read. | `Judge verdicts are hidden. The judge’s claims cannot be read.` |
-
-The value and `minAgreement` are shown to two decimals.
-
-While the judge is not qualified, a run's judge verdict and its reasons are both hidden.
-A verdict given under an earlier claims version stays hidden, whatever the
-calibration. A new claims version starts with no runs that have both verdicts.
+Approving or dismissing an approval is never the human action of a run.
 
 ### Station page
 
@@ -842,7 +745,6 @@ A work station's page has these tabs:
 | --- | --- | --- |
 | Config | The page's own address | The station's config, read-only. See [Config tab](#config-tab). |
 | Activity | `…/activity` | How the station's runs went. See [Activity tab](#activity-tab). |
-| Judge | `…/judge` | How far the judge agrees with people. Shown when the station has a judge. See [Judge tab](#judge-tab). |
 
 ### Config tab
 
@@ -897,181 +799,24 @@ runs. A task failure that one task raised opens the Traces tab at that task. A
 hook the loop guard stopped shows only among task failures. With no failures,
 `No runs failed.`
 
-### Judge tab
-
-A work station with a judge has a "Judge" tab on its page, at
-`…/stations/<stationId>/judge`. It shows "Agreement with people" for one
-version of the claims: `Current claims`, or `Claims until <day>` for an
-earlier version, `<day>` being the day of its last verdict. When the judge has
-judged runs under more than one version, "Claims" picks the version. With no
-judged runs, the tab reads "No judged runs yet" and `Agreement with people
-shows here for each version of the claims after the judge’s first verdict.`
-To a person who may not read it, `Only team members can see judge agreement`.
-
-On the current version, a line reads `Judge verdicts show on runs.` or
-`Judge verdicts are hidden on runs.` Hovering the hidden line shows why:
-
-| Calibration | Why |
-| --- | --- |
-| Hidden: too few runs | `They show when 10 runs have a verdict from the judge and from people.` |
-| Hidden: no agreement | `Agreement cannot be measured while every verdict is the same.` |
-| Hidden: below minimum agreement | `Cohen’s kappa is below the minimum, <minAgreement>.` |
-| Hidden: unreadable claims | `The judge’s claims cannot be read.` |
-
-Tiles follow. Hovering a tile shows what it measures.
-
-| Tile | Shows |
-| --- | --- |
-| Runs with both verdicts | Fewer than 10 runs: `<n> of 10`, on a bar, with `Kappa and same verdict show at 10 runs.` From 10 runs: the count, with `Of <n> judged`. |
-| Cohen's kappa | From 10 runs. The value on a bar marked at `minAgreement`, with its reading. |
-| Same verdict | From 10 runs. The share, with `<agreed> of <compared> runs`. Hovering it also shows the F1 score. |
-
-The parts below the tiles:
-
-| Part | Shows |
-| --- | --- |
-| Agreement by claims version | When the judge has judged runs under more than one version: "Claims", "Cohen's kappa", "Same verdict" and "Runs" for each version, current first. "Claims" picks the version the tab shows. Under "Claims", a version with a [source commit](/docs/reference/terraform/line#source-commit) shows the commit's first 7 characters, followed by `Current` on the current version. The commit links to the pull request that merged it, else to the first pull request that has it, else to the commit itself, and opens in a new tab. A version without a source commit reads `Current claims`, or `Claims until <day>`. |
-| Judge compared with people | Runs counted by the judge's verdict, in rows, against people's, in columns: "Failed" and "Passed", with a "Total". Cells where the two agree are indigo, cells where they disagree are red. Shown when runs have both verdicts. |
-| Pass rate by day | `The share of runs that pass each day, by the judge and by people. Lines far apart mean they disagree.`, one line for the judge and one for people. Until at least 30 runs have both verdicts on more than one day, `No trend yet. It shows at 30 runs with both verdicts, on more than one day.` Shown when runs have both verdicts. |
-| `Verdicts on the last <n> runs` | Of the station's latest 200 ended runs, on any version of the claims, how many have "Both", "Judge only", "People only" and "Neither", each with its share. |
-
-### Re-judging after a claims change
-
-A new claims version starts with no runs that have both verdicts. So that it
-does not wait for new runs, Spotlight judges past runs again under it. Each
-time a line changes, Spotlight looks at each station of the line whose judge
-has claims it can read. When no run of the station has a judge verdict under
-the station's current claims version, Spotlight takes the station's latest 200
-ended runs, keeps those that ended Completed or Stopped and have people's
-verdict, as in [Agreement](#agreement), and judges up to 50 of them again, as in
-[Judging](#judging), with the current claims and pass threshold. The judge's
-`sample` does not apply.
-
-These scores count toward [agreement](#agreement). They never open a
-[judge disagreement](#judge-disagreements).
-
-### Claims revisions
-
-A claims revision drafts new claims for a station's judge, judges past runs
-again with them, and opens a pull request when they agree with people better
-than the current claims.
-
-Spotlight looks at whether to start one each time a
-[judge disagreement](#judge-disagreements) of the station's current claims
-version opens or gets an answer. It starts one when the station has no
-revision in progress, the last one ended at least 7 days before, and one of
-these is true, counting the answers on disagreements answered since the last
-revision started that are not withdrawn. A disagreement counts once each of
-its claims in dispute has an answer:
-
-| Trigger | When |
-| --- | --- |
-| `claim-wrong` | People answered at least 3 times that the same claim is wrong for a run. Where the judge passed a run, naming the claim that should have failed counts for that claim. |
-| `calibration-failed` | At least 10 runs have both verdicts, and Cohen's kappa is below `minAgreement`. |
-| `claim-missing` | At least 3 answers on runs the judge passed name no claim that should have failed. |
-
-At most one revision is worked on at a time. A revision:
-
-1. Ends as `judge-changed` when the station's claims or pass threshold
-   changed after it started.
-2. Takes the runs with people's verdict: of the station's latest 500 judge verdicts under
-   the claims version, the newest of each run, the runs that also have
-   people's verdict as in [Agreement](#agreement), at most 50. About 30% of
-   them, chosen from each run's id, are held out. With fewer than 3 held-out
-   runs, it ends as `too-few-labelled-runs`.
-3. Asks a model for up to 3 new lists of claims, from every answered
-   disagreement of the claims version that is not withdrawn, with the note on
-   each claim's answer. Each list keeps the pass threshold. A
-   list that cannot be read, or that is the same as the current claims, is
-   dropped. With none left, it ends as `no-candidates`.
-4. Judges each of those runs again with each list, from the run's stored steps
-   and file changes. A revision makes at most 150 judge calls, so it tests
-   only as many lists as fit. With no room for one, it ends as
-   `judge-call-ceiling`. A run whose new judging fails, or whose reasons do not
-   cite what the judge read, does not count.
-5. Picks, of the lists that judged at least 3 held-out runs, the one with the
-   highest Cohen's kappa against people on the searched runs. Then it compares
-   that list with the current claims on the held-out runs only. When the list
-   does not do better there, it ends as `no-gain`.
-6. Asks for a pull request that changes the claims of the station's `judge`
-   block. The revision stays in progress until the pull request opens, and
-   then ends with it. When the pull request fails, it ends as
-   `pull-request-failed`, with the reason. When no pull request opens within
-   a day of the pick, Spotlight ends the revision at the end of that day as
-   `pull-request-failed` with
-   `Spotlight got no pull request within a day of the pick.`
-
-A revision whose judging fails too many times ends as `interrupted`.
-
-The pull request is opened apart from the judging, so trying it again judges
-nothing again. Its state is `opening`, then `opened` or `failed`. A problem
-with the line's source file, such as a missing file or an edit that cannot
-be made, fails it at once, with the reason.
-Another error is tried again, up to 4 attempts in all, 30 seconds, 1 minute
-and 2 minutes apart, and then fails it with
-`Spotlight could not open the pull request after several tries.`
-
-The pull request is opened against the default branch of the repository named
-by the line's [`source`](/docs/reference/terraform/line#source-fields), and
-edits the station's block as a
-[config pull request](/docs/reference/app/searches#the-pull-request) does.
-
-| | Value |
-| --- | --- |
-| Branch | `spotlight/claims-<line key>-<station key>-<first 8 characters of the revision id>`, each key in lower case, with each run of other characters than letters, digits and hyphens as one hyphen |
-| Title | `Revise the judge claims of the <station key> station` |
-| Commit message | The title, then `Drafted by a Spotlight claims revision of the <station key> station.` |
-
-The description is headed `Judge claims of the <line key> / <station key>
-station`. It gives the trigger, as one of these:
-
-| Trigger | Reads |
-| --- | --- |
-| `claim-wrong` | `People answered at least 3 times that one claim is wrong for a run.` |
-| `calibration-failed` | `The agreement of the judge with people is below the minimum agreement of the station.` |
-| `claim-missing` | `People found at least 3 problems in runs that the judge passed and that no claim checks.` |
-
-Then `Spotlight judged the stored evidence of runs with people’s verdict again with new
-claims. It picked the claims on the searched runs and checked them on
-held-out runs.`, and a table "Agreement with people (kappa)" with the columns
-"Searched runs" and "Held-out runs", and the rows "Runs", "Current claims" and
-"New claims". Each kappa has two decimals, or reads `not known`.
-
-"Changed claims" lists the claims "Removed:" and "Added:", then
-`Claims that stay the same: <n>.` "Runs where the judge and people disagree"
-lists up to 20 answered disagreements, each as `Run <run id> of task <task id>.`, then
-`The judge failed the run and people passed it.` or
-`The judge passed the run and people failed it.`, the wrong claims, and
-each note as `Note on "<claim>": "<note>"`, or `Note: "<note>"` for a note on
-no claim, then `And <n> more.` A claim or note there is cut at 300
-characters. The description ends with `This pull request changes only the
-claims of the judge. When you merge it, Spotlight judges the newest runs with
-people’s verdict again with the new claims.`
-
 ### Judge and alerts
 
 A work station's [Config tab](#config-tab) shows its
 [judge](/docs/reference/terraform/line#judge-fields) under "Judge" and its
 [alerts](/docs/reference/terraform/line#alert-fields) under "Alert rules",
-read-only. "Judge" has the anchor `#judge`. "Alert rules" shows only when the
-station has alerts.
+read-only. "Alert rules" shows only when the station has alerts.
 
-Only people on the team, the workspace's owners and admins, and workspace
-tokens with the `read` scope can read the judge's agreement with people.
-Anyone else is answered `404`. See [Team outcomes](/docs/reference/roles-and-permissions#team-outcomes).
-
-A station with no judge reads `This station has no judge.`
-Otherwise "Judge" lists:
+"Judge" always shows, because the judge scores every
+[replay](/docs/reference/app/replays#judging) of the station. It reads
+`The judge scores each replay against the change people accepted for its task.`
+and lists:
 
 | Row | Shows |
 | --- | --- |
-| Judged | `<sample> of runs`, the sample as a percentage. |
-| Passes when | `Every claim met`, or `At least <share> of claims met`. |
-| Agreement | Cohen's kappa with its reading. Hovering shows what the measure is. Below `minAgreement`, the value is red, with a warning mark labelled `Below the minimum` that reads `Below the minimum, <minAgreement>. Judge verdicts are hidden on runs.` on hover. While it is not measured, or the judge is hidden for another reason, `Not measured`; hovering shows `Agreement shows at 10 runs with a verdict from the judge and from people. Runs so far: <n>.` with too few runs, or else the calibration. See [Agreement](#agreement). |
-| Minimum agreement | `minAgreement`, to two decimals. |
+| Asks | `Does the candidate’s change do what the accepted change did?`, the question the judge asks of every replay run. |
+| Passes when | Only with a `judge` block. `The question and every claim are met`, or `The question and at least <share> of claims are met`. |
 
-The judge's claims follow under "Claims". "Agreement details" opens the
-station's [Judge tab](#judge-tab).
+With a `judge` block, the station's claims follow under "Claims".
 
 "Alert rules" lists the alerts in the order written, one row each, under the
 headings "Measure", "Condition" and "Window". "Measure" is the measure's label.
@@ -1111,64 +856,6 @@ no currency, cost is a number, to two decimals, or four under 0.01. With
 `over` set to 1, the description ends with `from one run to the next` or
 `in a single run`, as in "Window". For example:
 `Alerts when the sent-back rate rises 20 points or more over 20 runs`.
-
-### Judge verdict
-
-A judged run's verdicts show in the [task trace](/docs/reference/app/web-app#team-pages).
-The judge's verdict is shown when the station's current claims version is
-qualified and the verdict was given under it.
-
-People's verdict on a run is taken as in
-[Agreement](#agreement):
-
-| Source | People's verdict |
-| --- | --- |
-| The deciding action | `Accepted`, `Sent back` or `Held as wrong` |
-| The task's pull requests, all merged | `Pull request merged` |
-
-While the judge's verdict is shown, the run's row in the trace carries
-people's verdict, or `Passed by the judge` or `Failed by the judge` when the run
-has none. When the two differ, a warning mark sits beside it, labelled
-`The judge disagrees with people`.
-
-Selecting the row shows "Verdicts" in the run's details:
-
-| Row | Shows |
-| --- | --- |
-| People | People's verdict. Shown when the run has one. |
-| Judge | `Passed` or `Failed`, or `Hidden`. When the judge's verdict differs from people's, a warning mark sits beside it, labelled `The judge disagrees with people`. Hovering it shows `The judge and people give different verdicts on this run. Spotlight asks people why, to improve the claims.` Hovering the mark beside `Hidden` shows the calibration. |
-
-Below the rows, a shown verdict lists the claims, numbered, each with the
-judge's mark, met or not met. Hovering a mark reads `Met` or `Not met`. A
-claim with reasons opens to them; the claims the judge did not find met start
-open.
-Each reason ends with its **See** links: `<tool> step` for a step, such as
-`read step` (the step's kind, such as `message step`, when it ran no tool, or
-`step` when the judge's copy of it is gone), with the step's text on hover
-when the page can follow it; or
-a file's name and line as `<file>:<line>`, with the file's whole path on
-hover. **See** goes to the
-cited place where the page already shows it:
-
-| Where | `<tool> step` | `<file>:<line>` |
-| --- | --- | --- |
-| The task trace | Selects the step's row, opening the rows it is folded under, and shows the step's details. | Selects the row of the last step of the run that changed the file, and shows its diff with the cited lines selected. |
-| The run page and an inbox item | Opens the run's steps, opens the step, marks it, and scrolls it to the middle of the page. | Opens the file's diff in a pane beside the conversation, with the cited lines selected, and marks the file in the list of changed files. |
-
-In the trace, the run's details then give way to the step's. To return to the
-verdicts, select the run's row. A **See** link the page cannot follow is grey,
-and hovering it shows why:
-
-| Reason | Reads |
-| --- | --- |
-| The run's journal no longer has the step | `The step is no longer in the run’s journal.` |
-| The run's changes no longer have the file | `The file is no longer in the run’s changes.` |
-
-A run's verdicts can be read only by people on the team, the workspace's
-owners and admins, and workspace tokens with the `read` scope. Anyone else is
-answered `404`.
-
-A run that was not judged shows none of this.
 
 ### Run network
 
@@ -1292,7 +979,7 @@ Parked and Started counts.
 
 Each run that ran has one resolution. The first rule that applies gives it:
 
-1. Sent back: [people's verdict](#agreement) fails the run.
+1. Sent back: [people's verdict](#peoples-verdict) fails the run.
 2. Accepted: people's verdict passes the run from its human action, Accepted.
 3. Failed: the run ended Failed. A person accepting a failed run does not change this.
 4. Other: the run ended Stopped, Exhausted or Superseded.
@@ -1372,8 +1059,7 @@ the item's station, or `The task moved on to <Station>. Nothing is left to answe
 The station name links to the task's latest run at that station, or to the task
 if no run started there.
 
-[Judge disagreements](#judge-disagreements),
-[memory reviews](#memory-reviews) and [station alerts](#station-alerts) are
+[Memory reviews](#memory-reviews) and [station alerts](#station-alerts) are
 inbox requests: items on a task that are not its conversation. Nothing waits
 on an inbox request.
 
@@ -1479,10 +1165,13 @@ the [searches](/docs/reference/app/searches#notices) of the team's stations. Not
 | A search that the reader requested a candidate of picks no candidate | `ended` | `Spotlight did not open a config pull request for the <station> station` | "Open the station" |
 | A search that the reader requested a candidate of opens a pull request for another candidate | `ended` | `Spotlight opened a config pull request for another candidate of the <station> station` | "Open the station" |
 | A search that the reader requested a candidate of stops before a result | `ended` | `The search of the <station> station stopped before a result` | "Open the station" |
-| Spotlight skips a search because the station has no judge and no check, the search ceiling is too low, no runner can start the search agent's harness, the replay set is noisy, the judge is unstable, the judge's verdicts do not agree with people's or the checks are flaky | `advice` | `Spotlight cannot search the <station> station` | "Open the station" |
+| Spotlight skips a search because the search ceiling is too low, no runner can start the search agent's harness, the replay set is noisy, the judge is unstable or the checks are flaky | `advice` | `Spotlight cannot search the <station> station` | "Open the station" |
+| A config change's [outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict) is Worse on a measure | `advice` | `The <station> station got worse after its config change in <owner>/<repo>#<n>`, or without ` in <owner>/<repo>#<n>` when no config pull request is known | "Review the pull request", when one is known, and "Open the station" |
+| A mistake that people keep correcting becomes a [pattern](/docs/maintenance/how-maintenance-works) that waits for the team | `pattern` | `People keep correcting the agents for the same thing: <summary>` | "Open the pattern", to the pattern's page |
 
-The first two go to the team, whatever started the search. The next three go
-only to a person who requested a candidate of the search. See
+The first two and the last three go to the team, whatever started the
+search. The three between them go only to a person who requested a candidate
+of the search. See
 [Notices](/docs/reference/app/searches#notices) for the points. A search
 that nobody requested a candidate of, and that ends with no pull request and
 no causes to fix, a config pull request
@@ -1491,7 +1180,7 @@ changed raise no notice.
 
 | Field | Shows |
 | --- | --- |
-| Form | `ended`: the work it is about has ended. `advice`: it carries on, with something the team could fix. |
+| Form | `ended`: the work it is about has ended. `advice`: it carries on, with something the team could fix. `pattern`: a pattern of corrections waits for the team to file or dismiss it. |
 | Headline | What it is about, at most 200 characters. |
 | Points | 1 to 20, of at most 1,000 characters each: what happened, then what it suggests. |
 | Link | A page of its team, with a label naming it. |
@@ -1500,13 +1189,16 @@ changed raise no notice.
 | Flag | Set when |
 | --- | --- |
 | unread | It is not resolved. |
-| resolved | A member of its team opened it for at least 3 seconds and then left it, which resolves it for the whole team. A notice to one person is resolved when that person leaves it in the same way. It is not resolved while it is open, or when someone resolved it while it was open. A resolved notice shows under "Resolved" for 30 days after it was resolved, then leaves the inbox. |
+| resolved | A member of its team opened it for at least 3 seconds and then left it, which resolves it for the whole team. A `pattern` notice is resolved when a person files or dismisses its pattern, and leaving it does not resolve it. A notice to one person is resolved when that person leaves it in the same way. It is not resolved while it is open, or when someone resolved it while it was open. A resolved notice shows under "Resolved" for 30 days after it was resolved, then leaves the inbox. |
 
 Its row shows a lightbulb, the headline, an unread dot, the day it was raised,
 and the first point. Its page, `/w/<slug>/inbox/notices/<noticeId>`, shows when
 it was raised, the headline, the points under "Details", and a button that
 opens the link, after a button that opens the external link in a new tab when
 the notice has one.
+A `pattern` notice's page also shows the pattern's card, with its
+corrections, **Dismiss** and the button that files it, as on the Insights
+[Patterns tab](/docs/reference/app/insights#patterns).
 
 A notice reaches only the members of its team, and a notice to one person
 only that person. To anyone else, and once it has left the inbox, its page
@@ -1514,160 +1206,6 @@ reads `No longer waiting for you.` Resolving is
 `POST /api/workspaces/{slug}/inbox/notices/{noticeId}/resolve`, answering
 `204`, or `404` for a notice of a team the caller is not a member of. Deleting
 a team deletes its notices.
-
-### Judge disagreements
-
-A judge disagreement asks people about a run where the judge's verdict and
-people's verdict differ. Spotlight looks for one each time the judge checks a
-run, a run of the same station on its task ends or people's verdict on
-it changes, or its task's pull request is merged or closed. It compares
-the run's latest judge verdict under the station's current claims version with
-people's verdict, taken as in [Agreement](#agreement).
-Verdicts from
-[re-judging after a claims change](#re-judging-after-a-claims-change) never
-open one. A run has at most one disagreement that is not withdrawn, answered
-or not, and at most one for each claims version. Every 6 hours, Spotlight also does this check again for each
-disagreement that is not withdrawn and for each run that the judge checked in
-the last 30 days, not by re-judging.
-
-Spotlight withdraws a disagreement, answered or not, when people's verdict
-changes so that
-it agrees with the judge's, or is gone, and when the station's claims version
-changes, its judge is removed, or its line is deleted. A withdrawn disagreement resolves its
-item, cannot be answered, and its answer, if it has one, never counts toward a
-[claims revision](#claims-revisions). While people's verdict stays a pass or
-stays a fail, the disagreement keeps the action that opened it and who it asks.
-For example, when a person accepts a run after its merged pull request opened a
-disagreement, the item stays with the task's assignee, or with the team when
-the task has no assignee, and anyone who can read it can still answer it.
-Under a new claims version, the run can get a new disagreement.
-
-The item goes to the person who gave people's verdict when the disagreement
-opened: the person who accepted the run, sent it back, or put the task on hold,
-in a hold that ended with the reason **The line got it wrong**. Only that
-person sees the item, while they can see the team. When the verdict comes from
-a merged pull request, the item goes to the task's assignee, or to everyone who
-can see the team when the task has no assignee. It reads
-`The judge and people disagree on a run. Spotlight asks why.`, and is
-resolved, reading `Disagreement resolved.`, once each claim in dispute has an
-answer, or, where no claim is in dispute, once what was not met has one, or
-when Spotlight withdraws it. Until then, the item stays open and shows
-"Waiting for you". The item shows the run's conversation, then one line, then
-one card for each claim in dispute, in claim order. Where no claim is in
-dispute, it shows one card. The claims in dispute are set when the
-disagreement opens.
-
-Above the cards, a line says who gave people's verdict when the disagreement
-opened, and what the judge decided:
-
-| `labelFrom` | Reads |
-| --- | --- |
-| `accepted` | `You accepted this run. The judge failed it.` |
-| `sent-back` | `You sent this run back. The judge passed it.` |
-| `held-as-wrong` | `You held this run as wrong. The judge passed it.` |
-| `merged` | `The pull request was merged. The judge failed the run.` |
-
-While a card waits for your answer, the line ends with
-`Your answer helps Spotlight rewrite the claims.` Once Spotlight withdraws the
-disagreement, the line ends with why:
-
-| `withdrawnBecause` | Reads |
-| --- | --- |
-| `verdicts-agree`: people's verdict agrees with the judge's now | `The judge and people agree on this run now.` |
-| `claims-changed`: the station's claims version changed, or its judge or line was removed | `The station’s judge changed after this run.` |
-| `label-gone`: people's verdict on the run is gone | `People’s verdict on this run is gone.` |
-
-Each card has its own title, for its own claim:
-
-| State of the claim | Title |
-| --- | --- |
-| No answer | `Waiting for your answer` |
-| Answered | `Answered by <name>`, `Answered by you`, or `Answered` when the name is not known, with the day of that answer |
-| Withdrawn | `Withdrawn`, with the day |
-
-When Spotlight withdraws the disagreement, every card reads `Withdrawn`. The
-binoculars icon at the right of each card's title, "Open the trace", opens the
-task's trace in every state.
-
-A card shows labels in one column and values in the next:
-
-| Row | Shows |
-| --- | --- |
-| "Claim" | The claim, numbered. |
-| "Judge" | The judge's mark, "Met" or "Not met", then its reasons and their **See** links. **See** opens the cited step in the run's steps above the cards, or the cited file in a pane beside them, with the cited lines selected, as in [Judge verdict](#judge-verdict). |
-| "Answer" | **The judge is right** or **The claim does not fit this run**. |
-| "Why" | A note on this answer, with `Tell Spotlight why (optional)`. |
-
-**Send answer** on a card sends the answer and the note of that claim only.
-The other cards keep what you wrote in them. While it cannot send, hovering it
-shows `Pick an answer to send`. While it sends, the card reads "Sending…".
-When the answer cannot be sent, a message at the bottom of the page says why,
-and the card keeps the answer for another **Send answer**. Once answered, the
-card stays in its place with the same rows: "Answer" shows the answer given,
-and "Why" shows the note, if there is one. Focus moves to that card.
-
-When no claim is in dispute, because the judge passed a run that people failed
-by an action, the one card has a "Claim not met" row that lists every claim
-and `No claim covers it`, and the person picks one. The "What was wrong" row
-takes a note, with `Tell Spotlight why (optional)`. With `No claim covers it`
-picked, the note is required, and the box reads
-`Tell Spotlight what the run did wrong`. While **Send answer** cannot send,
-hovering it shows why:
-
-| Reason | Reads |
-| --- | --- |
-| No claim is picked | `Pick a claim to send` |
-| `No claim covers it` is picked and the note is empty | `Say what the run did wrong to send` |
-
-Once answered, the card shows the claim picked, or `No claim covers it`, and
-"What was wrong" with the note.
-
-A claim that has an answer shows its answer to everyone who sees the item.
-After a withdrawal, a card shows its answer if the claim has one, and otherwise
-no "Answer" row. Where no claim is in dispute, a withdrawn question shows one
-"Claims" row with every claim. While the run's verdicts load, each card shows
-lines in place of the judge's reasons. To a person who
-may not read it, the item reads `You cannot see this question`.
-
-A note is up to 2,000 characters. Each claim in dispute takes one answer.
-On a team item, different people can answer different claims.
-
-An answer never changes a verdict or the judge's agreement with people. Answers are what a [claims revision](#claims-revisions) learns from,
-once the disagreement is answered.
-
-Only people on the team and the workspace's owners and admins can read or
-answer a disagreement. Anyone else is answered `404`. A disagreement is read
-with `GET /api/teams/{teamId}/judge-disagreements/{disagreementId}`: the claims,
-with the judge's result and reasons for each, the steps and hunks the reasons
-cite, the claims in dispute (`disputedClaims`), `direction`, what gave people's
-verdict when the disagreement opened (`labelFrom`: `accepted`, `sent-back`,
-`held-as-wrong` or `merged`),
-the answers to claims in dispute (`answers`: `claim`, `answer`, `note`,
-`answeredBy` and `answeredAt` for each), the answer where no claim is in
-dispute (`notMet`: `claim`, `note`, `answeredBy` and `answeredAt`, or `null`),
-when Spotlight withdrew it (`withdrawnAt`) and why (`withdrawnBecause`:
-`verdicts-agree`, `claims-changed` or `label-gone`), who
-can answer it (`askedOf`), and its `state`: `open` while a claim waits for an
-answer, `answered` once each claim in dispute, or the claim not met, has an
-answer, and `withdrawn` once Spotlight withdrew it, also after an answer.
-Claims are counted by their place, from 0.
-
-A claim in dispute is answered with
-`POST /api/teams/{teamId}/judge-disagreements/{disagreementId}/claims/{claim}/answer`
-and the body `{ answer, note }`: `answer` is `judge-right` or `claim-wrong`. A
-claim that is not in dispute is answered `422`. A claim that already has an
-answer, or a disagreement that Spotlight withdrew, is answered `409`. Where no
-claim is in dispute, the disagreement is answered with
-`POST /api/teams/{teamId}/judge-disagreements/{disagreementId}/answer` and the
-body `{ note, shouldHaveFailed }`: `shouldHaveFailed` is a claim's place, or
-`null` for `No claim covers it`. A disagreement with claims in dispute is
-answered `422` there, and one that already has this answer `409`.
-
-When the disagreement opened on one person's action, only that person can
-answer, and anyone else who can read it is answered `403`. For a merged pull
-request, anyone who can read it can answer, also when the item went only to
-the task's assignee. See
-[Answering a judge disagreement](/docs/reference/errors-and-messages#answering-a-judge-disagreement).
 
 ### Memory reviews
 
