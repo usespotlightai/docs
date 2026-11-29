@@ -2,7 +2,7 @@
 type: reference
 icon: BookText
 title: Insights
-description: The team's Insights page, its period and seven tabs, what each figure counts, how pull requests are recorded, typed and followed to merge, a station's own view, config changes and their impact, agent configs and replayed candidates compared, which skills, MCP servers and memories runs use, and the Traces tab with its runs and filters.
+description: The team's Insights page, its period and eight tabs, what each figure counts, how pull requests are recorded, typed and followed to merge, a station's own view, config changes with their impact and outcome verdict, agent configs and replayed candidates compared, which skills, MCP servers and memories runs use, the Patterns tab, and the Traces tab with its runs and filters.
 ---
 
 The Insights page sums up how a team's runs, tasks and pull requests went over
@@ -27,6 +27,7 @@ The tabs, in order:
 | Productivity | `productivity` |
 | Stations | `stations` |
 | Tools and skills | `tools` |
+| Patterns | `patterns` |
 | Traces | `traces` |
 
 ## Period
@@ -36,7 +37,8 @@ days" and "Past 90 days", and starts at 30 days. A period is whole UTC days,
 up to and including today. The period before is as long and ends where the
 period starts. The page's address keeps the tab and the period as
 `?tab=<tab>&period=<7d|30d|90d>`, leaving out either while it is the default.
-Changing the period keeps the tab and its filters.
+Changing the period keeps the tab and its filters. The Patterns tab has no
+period picker.
 
 A figure with a change against the period before shows it beside the figure,
 with "Against the previous period" on hover:
@@ -71,7 +73,7 @@ Only task runs at a station are recorded; chat runs are not.
 | p75, p90, p95 | The nearest-rank 75th, 90th and 95th percentiles. |
 | Human action | The run's [deciding action](/docs/reference/glossary#deciding-action): the first start, park, accept, send back, or hold that ended with the reason **The line got it wrong**, credited to the run; or else the first answer to it. The action names the run, or else it follows the task's last run at that station. It is one of Started, Parked, Accepted, Answered, Sent back and Held as wrong. A deciding action takes the place of Answered, even a later one, and Spotlight keeps the first answer as well. Of deciding actions at the same moment, the first of Held as wrong, Sent back, Accepted, Parked and Started counts. Approving or dismissing an approval is an [action](/docs/reference/glossary#action), but never the human action of a run. |
 | Resolution | What came of a run: Accepted, Sent back, Failed, Moved on or Other. See [Run resolution](/docs/reference/app/tasks-runs-and-the-inbox#run-resolution). |
-| Accepted | A run whose resolution is Accepted: [people's verdict](/docs/reference/app/tasks-runs-and-the-inbox#agreement) passes it, and its task was neither passed to another station nor started, or a person accepted it. A person accepting a run that failed, ran out, was cancelled or was superseded does not make it Accepted. |
+| Accepted | A run whose resolution is Accepted: [people's verdict](/docs/reference/app/tasks-runs-and-the-inbox#peoples-verdict) passes it, and its task was neither passed to another station nor started, or a person accepted it. A person accepting a run that failed, ran out, was cancelled or was superseded does not make it Accepted. |
 | Sent back | A run whose resolution is Sent back. |
 | Actions | Counts of a person moving a task, answering, approving, dismissing, sending a run back or putting a task on hold in a hold that ends with the reason **The line got it wrong**. See [Action](/docs/reference/glossary#action). |
 | Activity | A person opening a task, acting on one, or starting an agent chat on the team. |
@@ -602,7 +604,6 @@ started, or ended where it never started:
 | Failed rate | Runs that ended Failed, of runs. |
 | Merged rate | Tasks whose pull requests all merged, of the tasks of the runs whose pull requests are no longer open. |
 | Cost per run | The cost of the priced runs, per priced run. |
-| Judge pass rate | Only while the station's judge is qualified: the share of judged runs the judge passed on each side, or `–`. Hovering shows `The share of judged runs that the judge passed. Judged runs: <n> before, <m> after. Opens the judge’s agreement with people.`, and the label opens the station's [Judge tab](/docs/reference/app/tasks-runs-and-the-inbox#judge-tab). |
 
 Each row but "Runs" counts, on each side, the runs measured for it, as for
 [station alerts](/docs/reference/app/tasks-runs-and-the-inbox#station-alerts).
@@ -610,10 +611,36 @@ Each row but "Runs" counts, on each side, the runs measured for it, as for
 change is in points and cost per run's a whole percent; with none, it reads
 `No change`. It reads `Too few runs` when either side has fewer than 5 measured
 runs, and for cost per run when the two sides are priced in different
-currencies. The judge pass rate's change is in points, green when it rose.
+currencies.
 
-A judge pass rate is the share of runs the judge passed on the station's current
-claims version.
+"Outcome" follows, with the change's
+[outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict).
+It compares the first 10 runs on the new config that have people's verdict
+with the last 30 such runs on the config before it:
+
+| State | Shows |
+| --- | --- |
+| Collecting | `Collecting <n> of 10 runs`. Hovering shows `Spotlight compares the first runs after the change that a person accepted, sent back or held as wrong. It gives a verdict for each measure when the window is full.` |
+| Closed | A table, "Outcome of the change", with "Before", "After" and "Verdict" for each measure. A missing value reads `–`. |
+| Superseded | `Cut short by a newer change at <n> of 10 runs`, then the table with "Before" and "After" only. Hovering the runs shows `A newer config change took effect before the window was full. Spotlight shows the numbers of the runs it had, and gives no verdict.` |
+| No outcome | `No outcome on record for this change.` |
+| Not loaded | `The outcome could not be loaded.`, with "Try again". |
+
+| Measure | Counts, on each side |
+| --- | --- |
+| Follow-ups per run | Messages people wrote on the run's task after the run ended and before its deciding action, per run. |
+| Sent back or held | Runs that people's verdict did not pass, of the runs counted. |
+| Cost per accepted run | The cost of the priced runs, over the runs that people's verdict passed. |
+
+Lower is better for each measure. The verdict reads "Better", "Worse", "No
+clear difference" or "Not compared". Hovering it shows the 95% interval of the difference and
+how many runs each side counted, as in `Difference: -0.40 to -0.10, 95%
+interval. 30 runs before and 10 after the change. Runs are compared by size.`,
+or `Runs of all sizes are compared together.` A measure with fewer than 10
+runs on a side, or with costs in more than one currency, gets no verdict and
+reads "Not compared", and hovering shows `Not compared. <b> runs before and <a> after
+the change. A comparison needs 10 runs on each side, and costs in one
+currency.` See [How the verdict is worked out](/docs/improvement/why-a-config-change-gets-an-outcome-verdict#how-the-verdict-is-worked-out).
 
 The panel ends with "Open the station" and "Improve". A change no longer in
 the period reads `This change is outside the period.`, with "Open the
@@ -631,7 +658,7 @@ applied.
 
 | Filter | Narrows to |
 | --- | --- |
-| Outcome | The outcome charted: "Accepted", the default, "Sent back", "Passed on", "Checks passed", "Merged", or "Judge pass rate" when any agent config has judged runs. |
+| Outcome | The outcome charted: "Accepted", the default, "Sent back", "Passed on", "Checks passed" or "Merged". |
 | Station | "Every station", or the runs at one work station. |
 | Task size | "Every size", or the runs of one size. |
 
@@ -642,12 +669,6 @@ applied.
 | Passed on | Runs that passed their task to another station, of the runs with a human action or that passed their task. |
 | Checks passed | Passed checks, of passed and failed checks. |
 | Merged | Tasks whose pull requests all merged, of the tasks of the runs whose pull requests are no longer open. |
-| Judge pass rate | The share of judged runs the judge passed, as under [Impact](#impact). |
-
-Judge verdicts are counted only with a station picked, and only while that
-station's judge is qualified. With a station picked that has a judge and runs
-in the period, the card adds `Judge verdicts count only for judges that agree with people often enough.`
-and names the station, linked to its judge, as `qualified` or `hidden`.
 
 An agent config's cost per run is the cost of its priced runs, per priced run, when
 they are all in one currency. The agent configs are compared in the currency most of
@@ -897,7 +918,7 @@ server reads `–` under "Server".
 
 "Runs with memories and without" sets the period's runs that were briefed,
 read, recalled or delivered a memory against its other runs, under "Without", "With" and "Change",
-with the rows of [Impact](#impact) but "Judge pass rate". Only runs that ran are
+with the rows of [Impact](#impact). Only runs that ran are
 counted. "Change" reads as under Impact, `Too few runs` and `No change`
 included.
 
@@ -913,6 +934,87 @@ by", or "A former member"; and "Date". With none, it reads
 
 With no active memories, and none briefed, read, recalled, delivered or
 flagged wrong in the period, the section reads "No memories yet", with "Open the team's memory".
+
+## Patterns
+
+The Patterns tab, `?tab=patterns`, shows the mistakes that people keep
+correcting, one section for each of the team's lines. See
+[How maintenance works](/docs/maintenance/how-maintenance-works). With no
+lines, it reads "No lines yet" and
+`Patterns show here when people correct agents on a line.` On a line with
+maintenance turned off, the section's title reads
+`Maintenance is off on this line`. A line with more than one work station and
+no `maintenance` block has maintenance off. Its section also reads
+`Maintenance needs a station on a line with several work stations.` and
+`Line setting required: maintenance.station`.
+
+Each section starts with "Maintenance measures":
+
+| Tile | Shows |
+| --- | --- |
+| Corrections per run | Corrections on the line's stations in the last 30 days, per run, then the verdict against the 30 days before: "Fewer corrections", "More corrections", "No clear difference", or "Too few runs to compare" while either side has fewer than 5 runs. `No runs` with none. |
+| Patterns filed | Patterns a person filed, with `<n> dismissed`. |
+| Maintenance pull requests | `<n> merged`, with `<n> closed without a merge, <open> of <max_open> open`. |
+| History checks | `<n> caught`, with `of <n> corrections checked`. See [`spotlight maintenance check`](/docs/reference/cli/agent-commands#spotlight-maintenance-check). |
+| Grouping spend this month | `$<spent> of $5.00`. Sessions with no price in dollars add `<n> sessions without a price in dollars, charged at a set rate`. |
+
+The patterns follow, ranked by their corrections times their tasks in the last
+14 days, then by their newest correction. A pattern in the `watching` state
+does not show. With none, the section reads
+`No mistake has been corrected 3 times on 2 tasks in 14 days.`
+
+Each pattern is a card with its summary, which opens the pattern's page, and:
+
+| Row | Shows |
+| --- | --- |
+| Seen | `<n> corrections on <m> tasks`. |
+| Cause | "In the code", "In the station config" or "In how the run worked", for the types `codebase`, `station` and `process`. |
+| State | The pattern's state, linked to its maintenance task when it has one. |
+| History check | `<caught> caught, <missed> missed, <too wide> too wide`, once a history check ran for the pattern. |
+
+| State | Shown as |
+| --- | --- |
+| `surfaced` | Waiting for the team |
+| `filed` | Filed |
+| `fixing` | Fixed, watching for new corrections |
+| `resolved` | Resolved |
+| `dismissed` | Dismissed |
+
+A pattern that waits for the team has **Dismiss** and a button by type: **File
+a task** for `codebase`, **Search the station** for `station` and **Propose a
+memory** for `process`. When the pattern cannot be filed now, the button is
+off, and hovering it shows why:
+
+| Cause | Shown as |
+| --- | --- |
+| The line has `max_open` open maintenance tasks | `Each maintenance slot on this line is taken. Filing opens when a maintenance task finishes.` |
+| The line has no `maintenance.station`, for a `codebase` pattern | `Line setting required: maintenance.station` |
+| A station search for the pattern is being asked for | `A station search is already asked for. Filing opens again if the search does not start.` |
+| The pattern no longer waits for the team | `This pattern no longer waits for the team.` |
+
+A pattern's page, `…/lines/<lineId>/patterns/<patternId>`, shows the same card
+with "Corrections behind it": each correction's source, linked to its task,
+its day, its text, its file and lines, and what a history check found:
+
+| Source | Shown as |
+| --- | --- |
+| `message` | Message |
+| `sent-back` | Sent back |
+| `held` | Held as wrong |
+| `review-comment` | Review comment |
+| `push` | Push |
+| `revert` | Revert |
+
+| History check | Shown as |
+| --- | --- |
+| `caught` | Caught by the new check |
+| `missed` | Missed by the new check |
+| `too-wide` | The new check also fails after the fix |
+| `not-checkable` | Not checkable |
+
+With no such pattern, the page reads "This pattern is gone" and
+`The team or the line it was seen on no longer exists.` The same patterns are
+read through the [Maintenance API](/docs/reference/api/maintenance).
 
 ## Traces
 
