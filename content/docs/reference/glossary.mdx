@@ -103,7 +103,7 @@ open review comments on the pull request, and how to hand over. See
 ## Calibration
 
 A [seed](#seed) of a search that also measures the replay set's
-[noise](#noise), flaky checks and the judge's agreement with itself. The first
+[noise](#noise), flaky checks and whether the judge gives the same verdict twice. The first
 search on a set of 5 runs or more calibrates it when the set has no
 calibration over its current runs at the live config's
 [config fingerprint](#config-fingerprint): after the set was created or a
@@ -173,22 +173,6 @@ then has a [lease](#lease) on it. For a statement that the judge answers, see
 [Judge claim](#judge-claim). See
 [Run states](/docs/reference/app/tasks-runs-and-the-inbox#run-states).
 
-## Claims revision
-
-Spotlight's attempt to write better [claims](#judge-claim) for a station's
-judge, started by people's answers to
-[judge disagreements](#judge-disagreement) or by a judge that does not agree
-with people. It judges past runs again with new claims, and opens a pull
-request when they agree with people better on runs held out. See
-[Claims revisions](/docs/reference/app/tasks-runs-and-the-inbox#claims-revisions).
-
-## Claims version
-
-The SHA-256 of a [judge's](#judge) [claims](#judge-claim) and pass threshold
-together. A judge's verdicts and its agreement with people are kept per claims
-version, and a change to a claim or to the pass threshold starts a new one. See
-[Judge fields](/docs/reference/terraform/line#judge-fields).
-
 ## Cohort
 
 A group of layers in a change stack, of kind `change` or `incidental`, with a
@@ -199,6 +183,15 @@ title and an intent. See
 
 The last station of every line, of kind `completed`. Nothing runs there. A task
 moved to it is finished. See [`spotlight_line`](/docs/reference/terraform/line).
+
+## Config change outcome
+
+How a station's runs went after a change to its config, against the runs
+before it. It collects until 10 runs on the new config have
+[people's verdict](#peoples-verdict), and then closes with one
+[verdict](#verdict) for each measure. When a newer config change takes effect
+first, it is superseded: it keeps its numbers and has no verdict. See
+[Why every config change gets an outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict).
 
 ## Config fingerprint
 
@@ -240,6 +233,14 @@ The stretch of a task's notes from a station putting the task to a person
 (an `asked` note) to the task next being passed on (a `passed` note). It is open
 until then. Each conversation is one inbox item. See
 [Notes](/docs/reference/app/tasks-runs-and-the-inbox#notes).
+
+## Correction
+
+One thing a team member did to fix an agent's work on a task, after an agent
+run: a message on the task, a send-back, a hold as wrong, a review comment, a
+push over the agent's commits, or a revert. Text from people outside the team
+is never a correction. See
+[How maintenance works](/docs/maintenance/how-maintenance-works).
 
 ## Credential source
 
@@ -432,8 +433,8 @@ across every team in a workspace. See
 
 ## Inbox request
 
-An inbox item on a task that is not the task's conversation: a
-[judge disagreement](#judge-disagreement), a memory review or a station alert. Nothing waits on it. See
+An inbox item on a task that is not the task's conversation: a memory review
+or a station alert. Nothing waits on it. See
 [The inbox](/docs/reference/app/tasks-runs-and-the-inbox#the-inbox).
 
 ## Incidental
@@ -465,28 +466,19 @@ setup chat. Spotlight shows the token value only once, when it issues it.
 
 ## Judge
 
-A model that checks a share of a work station's runs against the station's
-[claims](#judge-claim), citing the steps and changes behind each reason. A run
-passes when it meets at least the judge's pass threshold of its claims. Its
-verdicts show only once they agree often enough with people's. A station sets one in
-its `judge` block. See [Judging](/docs/reference/app/tasks-runs-and-the-inbox#judging)
-and [Judge fields](/docs/reference/terraform/line#judge-fields).
+A model that scores each [replay](#replay) run of a work station. It asks
+whether the replay's change does what the [reference change](#reference-change)
+did, and checks the station's [claims](#judge-claim), when it has a `judge`
+block, citing the steps and changes behind each reason. Live task runs are
+never judged. See [Judging](/docs/reference/app/replays#judging) and
+[Judge fields](/docs/reference/terraform/line#judge-fields).
 
 ## Judge claim
 
 A statement that a good run makes true, such as `The change adds a test that
 fails without it.`, listed in the `claims` of a station's `judge` block. The
-[judge](#judge) answers each judge claim met or not, and passes a run that
-meets its pass threshold. See [Judge fields](/docs/reference/terraform/line#judge-fields).
-
-## Judge disagreement
-
-An inbox request about a run where the [judge](#judge) and people gave
-different verdicts. People answer each claim in dispute, the judge right or
-the claim wrong, or say what the judge missed. An answer never changes the judge's agreement with people;
-it feeds a [claims revision](#claims-revision). Not the same as a
-[dispute](#dispute) of a decision. See
-[Judge disagreements](/docs/reference/app/tasks-runs-and-the-inbox#judge-disagreements).
+[judge](#judge) answers each judge claim met or not on each replay run, beside
+its question about the [reference change](#reference-change). See [Judge fields](/docs/reference/terraform/line#judge-fields).
 
 ## Label
 
@@ -554,6 +546,13 @@ creates and keeps in a file on their machine. It lets the `spotlight` command
 and the Terraform provider act as that person, with their role in each
 workspace. It is not a [workspace token](#workspace-token). See
 [Log in from the command line](/docs/administration/log-in-from-the-command-line).
+
+## Maintenance task
+
+A task that Spotlight files on a line to remove the cause of a
+[pattern](#pattern) of `codebase` corrections, with the corrections as its
+evidence. Its origin is `spotlight:maintenance`. See
+[Fix the mistakes people keep correcting](/docs/maintenance/fix-the-mistakes-people-keep-correcting).
 
 ## Mark
 
@@ -661,6 +660,13 @@ run that waits for an answer is ended, and a queued run is cancelled. For a run
 that waits for a person, see [Suspend](#suspend). See
 [Moves](/docs/reference/app/tasks-runs-and-the-inbox#moves).
 
+## Pattern
+
+A group of [corrections](#correction) on a line for the same mistake, with a
+summary and a type: `codebase`, `station` or `process`. A pattern waits for the
+team once it has 3 corrections on 2 tasks within 14 days. See
+[Patterns](/docs/reference/app/insights#patterns).
+
 ## People's verdict
 
 Whether people passed or failed a run's work, from the run's
@@ -669,8 +675,8 @@ run when it completed or stopped. A deciding action of Sent back fails the run,
 and so does a hold that ends with the reason **The line got it wrong**. When the
 deciding action is none of these, a merge of all of the task's pull requests passes the
 run if it is the station's last completed run on the task. The station's
-Outcomes, replays and the judge's agreement all read this one verdict. See
-[Agreement](/docs/reference/app/tasks-runs-and-the-inbox#agreement).
+Outcomes, replays and [outcome verdicts](#verdict) all read this one verdict. See
+[People's verdict](/docs/reference/app/tasks-runs-and-the-inbox#peoples-verdict).
 
 ## Placement
 
@@ -730,6 +736,15 @@ searches the bodies of the team's active memories, and
 `spotlight recall <handle>` reads one memory. The run's page shows the recalled
 memories with the briefed memories, under "Supplied to the agent". See
 [spotlight recall](/docs/reference/cli/agent-commands#spotlight-recall).
+
+## Reference change
+
+The change a [judge](#judge) compares a replay run with: the change people
+accepted for the task, as its pull request was last pushed in each
+repository, or else as the accepted run made it. Spotlight keeps it as it was
+when the run was added to the [replay set](#replay-set). The app calls it the accepted change. A task without
+one is not in a [replay set](#replay-set). See
+[Judging](/docs/reference/app/replays#judging).
 
 ## Reference replay
 
@@ -988,8 +1003,8 @@ of every push pool that names it in `provision.egress`. Spotlight runs the
 
 A judging of two replays' changes to the same task together, without the
 judge being told which replay made which, against the change people accepted.
-A replay whose candidate has a judge, other than a baseline, a
-calibration or a replay with the answer, is set side by side with the replay it is compared with once it
+A replay other than a baseline, a
+calibration or a replay with the answer is set side by side with the replay it is compared with once it
 finishes, and reads its wins, losses and ties beside its success.
 It never changes a run's result. See
 [Side by side](/docs/reference/app/replays#side-by-side).
@@ -1109,6 +1124,14 @@ before its agent began or for another reason outside the candidate, or changed
 nothing for its checks to run on. Unscored runs are left out of a replay's
 success. One that the judge still checked can make a task regress through
 fewer claims met. See [Results](/docs/reference/app/replays#results).
+
+## Verdict
+
+A [config change outcome's](#config-change-outcome) result on one measure:
+better, worse, or no clear difference, from the 95% interval of the
+difference. A measure that Spotlight cannot compare has no verdict. For a run's pass or fail by people, see
+[People's verdict](#peoples-verdict). See
+[How the verdict is worked out](/docs/improvement/why-a-config-change-gets-an-outcome-verdict#how-the-verdict-is-worked-out).
 
 ## Voice
 

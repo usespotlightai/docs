@@ -80,21 +80,25 @@ hosts the host's allow-list allows, as for any run; see
 
 ## Scored against the station as it is now
 
-A replay is scored by what the candidate itself requires. If the candidate's
-station generates change stacks (`diffs: true`) and has a `check`, its change must
-pass that check. If it has a judge, the judge checks the change against its
-claims. Where people accepted the original's change, the judge is also shown
-that change and scores the replay against it. People accepted it when the original's
-[deciding action](/docs/reference/glossary#deciding-action) moved the task to
-the completed station after a run that completed or stopped. They also accepted
-it when the task's pull requests all merged, the original is the station's last completed
-run on the task, and its deciding action is not a send back or a hold with the
-reason "The line got it wrong". A run passes the judge when it meets at least the judge's pass
-threshold of its claims. With both a check and a judge, a run must pass both.
+A replay is scored by the judge, and by what the candidate itself requires. If
+the candidate's station generates change stacks (`diffs: true`) and has a
+`check`, its change must pass that check. The judge compares the change with
+the change people accepted for the task: the task's pull request as it was
+last pushed, with the fixes people made after the agent, or else the change of
+the run people accepted. It asks whether the replay's change does what the
+accepted change did. If the station has a `judge` block, the judge also checks
+each of its claims. With both a check and the judge, a run must pass both.
 
-A replay's judge verdicts never count in the judge's agreement with people,
-its calibration, alerts or the Insights figures of the team's runs. They are only
-compared between replays.
+The judge scores replays only. A live run has a better verdict than any model
+can give: what people did with it, whether they accepted the work, sent it
+back or merged its pull request. A replay has no such verdict, because nobody
+sees it. The accepted change carries people's verdict into the replay. In
+the docs' view, a question grounded in what people accepted needs no upkeep,
+and claims that a team writes can only add to it. A task that people never
+accepted has nothing to compare with, so its runs are not in the replay set.
+
+A replay's judge verdicts never count in the station's alerts or the Insights
+figures of the team's runs. They are only compared between replays.
 
 Some runs cannot be scored. A run that changed nothing gives the check nothing
 to run on; a check that could not run, or judging that could not finish, says
@@ -138,8 +142,7 @@ closer to what the task needed, and verdicts given to each on its own may not
 show it.
 
 So once a replay has finished, on each task where both it and the replay it is
-compared with changed something, and people accepted the original's change,
-the judge is shown the two changes together, labelled A and B, beside the
+compared with changed something, the judge is shown the two changes together, labelled A and B, beside the
 accepted one, and prompted to say which is better. It is not told which change is the
 candidate's, so it cannot favour it. It reads the pair twice, once each way
 round, and when the two passes disagree, the task counts as a tie. In the
@@ -148,7 +151,7 @@ preference that flips with the order was never a preference.
 
 The wins, losses and ties sit beside the success rate and never change it. The
 success rule, the gain and its significance stay as they are. In the docs' view, a
-comparison that counts only tasks both sides changed and people accepted
+comparison that counts only tasks both sides changed
 covers too few tasks to replace the rate, but where the rate reads Within
 noise, it can say which way the candidate leans.
 
@@ -160,7 +163,7 @@ its gain use that one replay, and so do its wins and losses, where it has
 them; a replay with the answer is never set side by side. A baseline started
 later does not change what an earlier replay was compared with. In the docs' view, figures read against two
 different replays could not be read together. Pairs judged under different
-claims versions are left out; in the docs' view, comparing them would mix two
+claims are left out; in the docs' view, comparing them would mix two
 questions.
 
 The comparisons do not count against the replay's ceiling, its spend or its
@@ -263,7 +266,7 @@ them.
   config is not Worse by what a run costs. A set can also leave little room
   well below 95%, when no config could do better on its tasks; see
   [Why a set is replayed with the answer](#why-a-set-is-replayed-with-the-answer).
-- A judge that disagrees with itself. A judge is a model, and prompted twice
+- A judge that is not consistent. A judge is a model, and prompted twice
   about the same change it can answer differently. When it passes or fails
   the same change alike less than 80% of the time, part of every score is
   chance, and a search would chase luck.
@@ -394,13 +397,14 @@ the team reviews and applies. See
 line can also have its CI [replay each pull request's station changes](/docs/configuration/check-terraform-pull-requests-for-station-regressions)
 before they merge. [Why configuration lives in Terraform](/docs/configuration/why-configuration-lives-in-terraform)
 gives the reasons. Once applied, the change's own runs are recorded under its
-new config, and [the record of each run's config](/docs/improvement/why-each-run-records-its-stations-config)
-shows whether it still did well on the team's real work.
+new config, and its
+[outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict)
+says whether it did better on the team's real work.
 
 ## Related
 
 - [Replays](/docs/reference/app/replays)
-- [Why a judge must agree with people before its verdicts show](/docs/improvement/why-a-judge-must-agree-with-people)
+- [Why every config change gets an outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict)
 - [Why a search holds tasks out](/docs/improvement/why-a-search-holds-tasks-out)
 - [How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station)
 - [Insights: Candidates](/docs/reference/app/insights#candidates)

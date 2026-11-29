@@ -20,8 +20,8 @@ The request body is the line definition. A read returns `teamId`, `key` and
 for the first team of a workspace created in the web app.
 
 In Terraform, each element of `repositories`, `stations` and `reactions` is a
-`repository`, `station` or `reaction` block, and `reviews`, `replayCheck`, `search` and
-`source` are `reviews`, `replay_check`, `search` and `source` blocks. Within a `station` block, `judge` and `search` are `judge` and `search` blocks, a station's `search.agent` is an `agent` block, and each element of
+`repository`, `station` or `reaction` block, and `reviews`, `maintenance`, `replayCheck`, `search` and
+`source` are `reviews`, `maintenance`, `replay_check`, `search` and `source` blocks. Within a `station` block, `judge` and `search` are `judge` and `search` blocks, a station's `search.agent` is an `agent` block, and each element of
 `alerts` is an `alert` block.
 
 ## Example
@@ -69,8 +69,6 @@ resource "spotlight_line" "core_delivery" {
         "The change adds a test that fails without it.",
         "The change touches only what the task names.",
       ]
-      sample        = 0.2
-      min_agreement = 0.6
     }
 
     alert {
@@ -109,6 +107,12 @@ resource "spotlight_line" "core_delivery" {
     happening = "github.checks.failed"
     from      = "implementation"
     to        = "implementation"
+  }
+
+  maintenance {
+    station  = "implementation"
+    max_open = 2
+    file     = "ask"
   }
 
   replay_check {
@@ -162,7 +166,7 @@ The same line as a request body:
       "skills": ["grafana"],
       "runners": ["gpu"],
       "passesTo": ["code-review"],
-      "judge": { "claims": ["The change adds a test that fails without it."], "passThreshold": 1, "sample": 0.2, "minAgreement": 0.6 },
+      "judge": { "claims": ["The change adds a test that fails without it."], "passThreshold": 1 },
       "alerts": [{ "measure": "sent_back_rate", "risesBy": 0.2, "over": 20 }],
       "search": {
         "ceiling": 20,
@@ -183,6 +187,7 @@ The same line as a request body:
   "reactions": [
     { "happening": "github.checks.failed", "from": "implementation", "to": "implementation" }
   ],
+  "maintenance": { "station": "implementation", "maxOpen": 2, "file": "ask" },
   "replayCheck": { "maxRegressions": 0, "ceiling": 10, "currency": "USD" },
   "search": {
     "monthlyCeiling": 100,
@@ -226,6 +231,7 @@ reviews {
 | `runners` | array of strings | `[]` | Runner labels the line's work is placed on. Empty: any runner of the workspace qualifies. See [placement](#placement). |
 | `warmSandboxes` | number | `0` | How many [warm sandboxes](/docs/reference/glossary#warm-sandbox) the hosts keep ready for the line. A whole number from 0 to 5. `0`: none. Terraform: `warm_sandboxes`. A read always returns it. Another value is refused with `422` at `warmSandboxes`: `Warm sandboxes must be a whole number from 0 to 5.` |
 | `defaultAssignee` | string | none | The email of the team member that a task opened on the line by a [happening](/docs/reference/glossary#happening) is assigned to when the happening names no member of the team: a member's sign-in email or an email they [verified](/docs/administration/add-another-email-to-your-account). A task is assigned to the member that [`opens.assignBy.email`](/docs/reference/terraform/integration#raise) names, else to this member, else to nobody, and then its questions [wait for the team](/docs/reference/app/tasks-runs-and-the-inbox#questions-for-the-team). An email that matches no member of the team assigns nobody; the write does not fail. Terraform: `default_assignee`. A read leaves it out when none is set. At most 254 characters, without the spaces around it. A blank value is refused with `422` at `defaultAssignee`: `Default assignee is the email of a team member, and it is empty.` A value that is not an email address is refused with `Default assignee must be an email address, like ada@example.com, not "<value>".` |
+| `maintenance` | object | see [maintenance fields](#maintenance-fields) | How Spotlight turns the corrections people make on the line's runs into patterns and maintenance tasks. Without it, every default applies. A read leaves it out when none is written. See [maintenance fields](#maintenance-fields). |
 | `replayCheck` | object | none | How a planned change of a station on this line must do to pass [`spotlight replay check`](/docs/reference/cli/replay-command#spotlight-replay-check). Without it, no planned change of the line is checked. See [replay check fields](#replay-check-fields). |
 | `search` | object | see [search fields](#search-fields) | How Spotlight searches the line's work stations for a better config on its own, and how much it may spend. Without it, every default applies, so every work station is searched. A read leaves it out when none is written. See [search fields](#search-fields). |
 | `source` | object | none | Where the line's Terraform lives, which Spotlight opens a config pull request against when a [search](/docs/reference/app/searches) finds a better station config. See [source fields](#source-fields). |
@@ -253,7 +259,7 @@ reviews {
 | `skills` | array of strings | `[]` | The skills the station enables for its agent: a team [skill](/docs/reference/terraform/skill) key, or a catalog skill as `catalog.<name>@<x.y.z>`. Each skill once. A key starting `spotlight-` is rejected. |
 | `passesTo` | array of strings | `[]` | The keys of the stations a run here may hand a task on to. |
 | `ends` | boolean | `false` | Whether a run here may finish the task by handing over with `done`. From any other station, `done` goes to a person instead. |
-| `judge` | object | none | Judges the station's runs against a list of claims. Only on a `work` station. See [judge fields](#judge-fields). A read leaves it out when none is set. |
+| `judge` | object | none | Claims the judge checks on each replay of the station, beside its built-in question. Only on a `work` station. See [judge fields](#judge-fields). A read leaves it out when none is set. |
 | `alerts` | array of objects | `[]` | Thresholds on a measure of the station's runs, kept in the order written. Only on a `work` station. See [alert fields](#alert-fields). |
 | `search` | object | none | Changes the line's `search` for this station. Only on a `work` station. See [station search fields](#station-search-fields). A read leaves it out when none is set. |
 
@@ -276,19 +282,19 @@ the built-in and catalog tools, and
 
 ## Judge fields
 
+The judge scores every [replay](/docs/reference/app/replays#judging) of a work
+station. It asks whether the replay's change does what the change people
+accepted for the task did, with or without a `judge` block. A `judge` block adds
+claims, which the judge checks on each replay on their own. Live task runs are
+never judged.
+
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `claims` | array of strings | required | Checkable claims the judge answers yes or no about each run, in order: 1 to 20, each not empty and at most 500 characters, with surrounding spaces trimmed. |
-| `passThreshold` | number | `1` | The share of claims a run must meet to pass, above 0, up to 1. `1` means every claim. Terraform: `pass_threshold`. |
-| `sample` | number | required | The share of runs judged, from 0 to 1. |
-| `minAgreement` | number | required | The minimum agreement with people the judge needs before its verdicts show on runs, from 0 to 1, as Cohen's kappa. See [Agreement](/docs/reference/app/tasks-runs-and-the-inbox#agreement). |
+| `claims` | array of strings | required | Checkable claims the judge answers yes or no about each replay, in order: 1 to 20, each not empty and at most 500 characters, with surrounding spaces trimmed. |
+| `passThreshold` | number | `1` | The share of claims a replay must meet to pass, above 0, up to 1. `1` means every claim. Terraform: `pass_threshold`. |
 
-See [Judging](/docs/reference/app/tasks-runs-and-the-inbox#judging) for which runs
-are judged and when verdicts show.
-
-The judge checks claim by claim. A run's share of claims met decides its
-verdict: the run passes when that share is at least `passThreshold`. The same verdict
-decides whether a replayed run passes; see
+A replay passes the judge when the answer to the built-in question is yes and
+the share of the question and the claims met is at least `passThreshold`. See
 [Results](/docs/reference/app/replays#results).
 
 ```hcl
@@ -298,8 +304,6 @@ judge {
     "The change touches only what the task names.",
   ]
   pass_threshold = 1
-  sample         = 0.2
-  min_agreement  = 0.6
 }
 ```
 
@@ -307,10 +311,8 @@ An export writes `claims` in the block, one claim to a line. It writes
 `pass_threshold` only when it is not `1`.
 
 The judge is part of the station's config: a run records one SHA-256 of its
-claims and pass threshold together, its claims version, with `sample` and
-`minAgreement`. A change to any of them changes the
-[config fingerprint](/docs/reference/glossary#config-fingerprint), and a
-change to a claim or to the pass threshold starts a new claims version.
+claims and pass threshold together. A change to either changes the
+[config fingerprint](/docs/reference/glossary#config-fingerprint).
 
 | Message | Cause |
 | --- | --- |
@@ -318,8 +320,6 @@ change to a claim or to the pass threshold starts a new claims version.
 | `Judge claims each must not be empty.` | A claim is empty or only whitespace. |
 | `Judge claims each must be at most 500 characters.` | A claim is longer. |
 | `Judge passThreshold must be above 0, up to 1.` | `passThreshold` is 0 or less, or above 1. |
-| `Judge sample must be from 0 to 1.` | `sample` is outside 0 to 1. |
-| `Judge minAgreement must be from 0 to 1.` | `minAgreement` is outside 0 to 1. |
 
 Each is returned with `422` at the path `stations[<n>].judge.<field>`.
 
@@ -407,6 +407,48 @@ is chosen and the task it opens.
 | `skip.spotlight` | boolean | `true` | Skip pull requests Spotlight opened: a head branch under `spotlight/` or that is a task's branch, or a pull request a task opened. |
 | `skip.drafts` | boolean | `true` | Skip draft pull requests when they open. A mention or a label on a draft is still taken. |
 | `skip.authors` | array of strings | `[]` | GitHub logins whose pull requests are skipped, as in `dependabot[bot]`. Compared, stored and sorted in lower case, each once. |
+
+## Maintenance fields [#maintenance-fields]
+
+How Spotlight turns the corrections people make on the line's runs into
+patterns and maintenance tasks. See
+[How maintenance works](/docs/maintenance/how-maintenance-works).
+
+Without a `maintenance` block, maintenance is on only for a line with exactly
+one work station, with every default, and that station takes the maintenance
+tasks. A line with more than one work station and no block has maintenance
+off, and its section on the Insights Patterns tab asks for
+`maintenance.station`. Write the block with `station` to turn it on.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | boolean | `true` | Whether patterns surface on the line, in the inbox and on the Insights Patterns tab. |
+| `station` | string | none | The key of the work station that takes maintenance tasks. A line with more than one work station must set it. Without it, the line's one work station takes them. |
+| `maxOpen` | number | `2` | How many maintenance tasks may be open on the line at one time, a whole number from 1 to 20. Terraform: `max_open`. |
+| `file` | string | `ask` | How a `codebase` pattern becomes a maintenance task: `ask`, when a person files it, or `automatic`, when Spotlight files it as soon as it surfaces. |
+
+```hcl
+maintenance {
+  station  = "implementation"
+  max_open = 2
+  file     = "ask"
+}
+```
+
+With `file = "automatic"`, Spotlight files a pattern only while a slot is
+free and the line has a work station for it. A pattern it does not file waits
+for a person, as with `ask`. `station` and `process` patterns always wait for
+a person.
+
+| Message | Cause |
+| --- | --- |
+| `Maintenance station must be a station key.` | `station` is not a station key. |
+| `Maintenance station names <key>, which is not a work station of the line.` | `station` names no `work` station of the line. |
+| `Maintenance station must name the station for maintenance tasks on a line with more than one work station.` | The block is written with `enabled` true, the line has more than one work station, and `station` is not set. |
+| `Maintenance maxOpen must be a whole number from 1 to 20.` | `maxOpen` is outside 1 to 20, or not a whole number. |
+| `Maintenance file must be one of ask, automatic.` | `file` is another value. |
+
+Each is returned with `422` at the path `maintenance.<field>`.
 
 ## Replay check fields [#replay-check-fields]
 
@@ -544,20 +586,21 @@ sends the header only when `GITHUB_SERVER_URL` is empty or
 `https://github.com`. Without these variables, it sends no header. The header
 does not change the resource's schema or plan.
 
-For each work station with a judge, Spotlight keeps the first commit that
-wrote each claims version. A change that leaves a station's claims and pass
-threshold as they are keeps no commit for that station. A later apply of the
-same claims, from another commit, keeps the first one. Spotlight then finds the
-pull request that merged the commit, else the first pull request that has it,
-through its GitHub App. When it finds none, it looks again after 1, 5 and 30
-minutes, because GitHub can list the pull request of a new commit late. When
-no pull request has the commit after the last look, for example because the
-App is not installed on the repository, the version keeps the commit alone. A header that is not
+Spotlight keeps the commit of each apply that changes a line. When a station's
+config changes, Spotlight looks for the change's config pull request, first
+among the config pull requests it opened itself, and then as the pull request
+of the commit that applied the change. It finds the pull request that merged
+the commit, else the first pull request that has it, through its GitHub App.
+When it finds none, it looks again after 1, 5 and 30 minutes, because GitHub
+can list the pull request of a new commit late. When no pull request has the
+commit after the last look, for example because the App is not installed on
+the repository, the change has no pull request. A header that is not
 `<owner>/<name>@<sha>`, with a 40 or 64 character hexadecimal `sha`, records
 nothing.
 
-The [Judge tab](/docs/reference/app/tasks-runs-and-the-inbox#judge-tab) shows
-the commit under "Agreement by claims version".
+The pull request gets a comment with the change's
+[outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict)
+when its window closes.
 
 ## Placement
 
