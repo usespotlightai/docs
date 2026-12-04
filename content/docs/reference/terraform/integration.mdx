@@ -928,6 +928,7 @@ An action sent from the network fails with:
 | `approval.because` | string | none | When set, each use first asks a person, who is shown this text. May not be empty. The tool may not then have an input named `intent`. |
 | `inputs` | map of name to object | `{}` | The tool's inputs. |
 | `output` | string | none | An expression. What the tool returns. Can read `response`, `status`, `capture` and `inputs`. Without it, the `capture` map. |
+| `idempotency` | string | none | An expression. What makes two calls of the tool in a run the same call. Can read `inputs` and `task`. Without it, the inputs. See [A call happens once in a run](#a-call-happens-once-in-a-run). |
 | `readOnly` | boolean | `false` | The tool reads and changes nothing in the service. A [replay](#tools-in-a-replay) has the tool only when it is `true` and the tool has no `approval`. Spotlight does not check it against the action. |
 | `enabledOnMark` | string | none | A mark kind of this integration, as in `sentry.issue`. A run on a task that has a mark of this kind has the tool, also at a station that does not list it in `tools`. See [Enabled on a mark](#enabled-on-a-mark). |
 
@@ -1017,6 +1018,44 @@ account name on the service. `spotlight tools call` prints only the output. See
 
 A tool that a station enables or a hook matches or calls cannot be removed
 from the definition; the update fails with `409`.
+
+### A call happens once in a run
+
+A run sends a call of a tool that is not `readOnly` at most once. A call that
+is the same as an earlier call of the run gets the earlier answer, and Spotlight
+does not send it again. This also holds when the run starts again after its
+runner was lost.
+
+Two calls are the same when they have the same inputs. With `idempotency`, two
+calls are the same when the expression gives the same text:
+
+```yaml
+tools:
+  comment:
+    action: comment
+    description: Comment on the Linear issue this task came from.
+    inputs:
+      issue:
+        default: '${{ task.marks["linear.issue"] }}'
+      body:
+        required: true
+    idempotency: '${{ inputs.issue }}'
+```
+
+Here a run comments on an issue once. A second call with another body is
+refused with `This run already used <tool>, with other inputs`, followed by the
+first answer.
+
+A call that the service answered with a client error or `503`, or that Spotlight
+refused before sending, did not change anything, so the run can send it again. A
+call that got no answer, that the service answered with another `5xx`, or that
+failed in a way Spotlight cannot tell, may have changed something. Spotlight does
+not send it again in that run, and refuses it with
+`This run used <tool> before and Spotlight did not learn how it ended`.
+
+Spotlight also posts a notice of an [`on`](#on) binding at most once for each
+event, and calls a tool that is not `readOnly` in a
+[hook](/docs/reference/terraform/hook) step at most once for each firing.
 
 ### Input schemas
 
