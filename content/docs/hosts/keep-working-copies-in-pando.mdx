@@ -1,0 +1,96 @@
+---
+type: how-to
+icon: SquarePen
+title: Keep working copies in Pando
+description: Give each sandbox a Pando Docker volume as its working copy, and keep its archives as Pando checkpoints.
+---
+
+You need a pull pool or trust whose hosts run Linux with Docker, a Pando store
+in an S3 bucket, and a shell with root on each host machine. Each sandbox then
+gets its working copy as a Docker volume of the store, and each archive of a
+run is a checkpoint of the store instead of an upload.
+
+## Set up Pando on each host
+
+As root, install Pando, give it the store, and start the store's daemon and the
+volume plugin, as Pando's
+[docs/hosts.md](https://github.com/usespotlightai/pando/blob/main/docs/hosts.md#docker-volumes)
+describes. For a store named `pando-eu`:
+
+```bash
+systemctl enable --now pando-serve@pando-eu.service pando-volume.service
+```
+
+The store's name must be the one you give Spotlight below.
+
+## Install the hook
+
+The hook is `data-plane/hooks/pando` in Spotlight's repository. Install it at
+the release your host runs, with `jq`, which it needs:
+
+```bash
+curl -fsSL -o /usr/local/bin/spotlight-pando-hook \
+  https://raw.githubusercontent.com/usespotlightai/spotlight/<release>/data-plane/hooks/pando
+chmod 755 /usr/local/bin/spotlight-pando-hook
+apt-get install -y jq
+```
+
+The user that runs the host must be in the `docker` group, which may use
+Docker and Pando's volume commands. Then make it the host's working copy hook:
+
+```bash
+spotlight host config set working-copy-hook=/usr/local/bin/spotlight-pando-hook
+```
+
+To change the size of a working copy that starts empty (50G by default), write
+`PANDO_HOOK_SIZE=100G` to `/etc/pando/spotlight-hook.env`.
+
+## Name the store in Terraform
+
+Set `working_copies` on the pool or trust whose hosts keep the store:
+
+```hcl
+resource "spotlight_runner_pool" "build_machines" {
+  workspace_id = data.spotlight_workspace.acme.id
+  key          = "build-machines"
+  token        = random_password.build_machines.result
+
+  working_copies = {
+    store = "pando-eu"
+  }
+}
+```
+
+Then name the store for the work that should use it. On
+`spotlight_workspace_runners`, `working_copies` covers every line that names no
+store of its own, and work on no line:
+
+```hcl
+resource "spotlight_workspace_runners" "acme" {
+  workspace_id = data.spotlight_workspace.acme.id
+
+  working_copies = {
+    store = "pando-eu"
+  }
+}
+```
+
+To keep one line's working copies in another store, set `working_copies` on
+its `spotlight_line`. A run then goes only to a pool or trust that keeps its
+store.
+
+## Start from a base
+
+To start each new working copy from prepared files, such as repositories
+already cloned, make a checkpoint of them in the store and name it as the
+pool's base:
+
+```hcl
+working_copies = {
+  store = "pando-eu"
+  base  = "base-v1"
+}
+```
+
+A sandbox opens from the checkpoint of its task's last archive when the store
+holds it, else from the base. Without a base, it opens an empty volume.
