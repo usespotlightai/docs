@@ -39,8 +39,8 @@ api=https://app.usespotlight.ai/api/v1/resources/workspaces
 id=$(curl -fsS -H "Authorization: Bearer $SPOTLIGHT_API_TOKEN" "$api/import?address=<slug>" | jq -r .id)
 curl -fsS -H "Authorization: Bearer $SPOTLIGHT_API_TOKEN" "$api/$id/export" \
   | jq -c '.files[]' | while read -r file; do
-      path=$(jq -r .path <<<"$file"); mkdir -p "$(dirname "$path")"
-      jq -j .content <<<"$file" > "$path"
+      name=$(jq -r .path <<<"$file"); mkdir -p "$(dirname "$name")"
+      jq -j .content <<<"$file" > "$name"
     done
 ```
 
@@ -100,8 +100,9 @@ export SPOTLIGHT_API_TOKEN=<workspace token>
 </Tab>
 </Tabs>
 
-The export has no provider block. To set the address and token in the
-configuration instead, add one and keep the token in a variable:
+The export's `terraform.tf` has a provider block that sets only `url`, the
+address you downloaded it from. To set the token in the configuration as well,
+add it from a variable:
 
 ```hcl
 provider "spotlight" {
