@@ -46,6 +46,7 @@ spotlight logout [--url <address>]
 spotlight token [--url <address>]
 spotlight secret list [--workspace <slug>] [--url <address>]
 spotlight secret set <NAME> [--workspace <slug>] [--url <address>]
+spotlight skills add <name> [--url <address>]
 spotlight ssh setup [--url <address>] [--editor-timeout | --no-editor-timeout] [--print]
 spotlight ssh proxy [--url <address>] <task-or-chat>.<workspace>.spotlight
 spotlight version
@@ -1000,6 +1001,59 @@ op read op://staging/login/password | spotlight secret set STAGING_LOGIN_PASSWOR
 
 A run that failed with `secret_awaiting_value` does not start again when the
 value is set. See [Run failure messages](/docs/reference/errors-and-messages#run-failure-messages).
+
+## spotlight skills
+
+```text
+spotlight skills <command> [flags]
+```
+
+Adds Spotlight's skills to the agents on your computer. Its one command is
+[`spotlight skills add`](#spotlight-skills-add). With no command, or an
+unknown one, it prints its usage and exits `1`.
+
+## spotlight skills add
+
+```text
+spotlight skills add <name> [--url <address>]
+```
+
+Writes a Spotlight skill for the agents on your computer, such as Claude Code
+and Codex. It fetches the skill's files from Spotlight at
+`GET /api/local-skills/<name>`, which needs no login, and writes them to two
+folders at the top of the git repository, or in the current folder outside a
+repository:
+
+- `.claude/skills/spotlight-<name>/`
+- `.agents/skills/spotlight-<name>/`
+
+It replaces the files of an earlier add. It then prints
+`Ask your agent: /spotlight-<name>`.
+
+| Skill | What it does |
+| --- | --- |
+| `setup` | Drafts the team's first Terraform for Spotlight and opens a pull request. See [Let your agent write your team's first Terraform](/docs/configuration/let-the-agent-write-your-first-terraform). |
+
+| Flag | Description |
+| --- | --- |
+| `--url <address>` | The [Spotlight address](/docs/reference/glossary#spotlight-address). Without it, `SPOTLIGHT_URL`. Else the address of the one login in the [credentials file](#credentials-file). Else `https://app.usespotlight.ai`. |
+
+| Error | Cause |
+| --- | --- |
+| `"<name>" is not a skill name. Use lowercase letters, digits and dashes` | The name has other characters. |
+| `<address> has no skill named <name>` | Spotlight answered `404`. |
+| `<address> answered <status>` | Spotlight answered with another status, such as `500 Internal Server Error`. |
+| `could not read the skill from <address>: <cause>` | The answer is not the skill's files as JSON. |
+| `<address> sent the <name> skill without files` | The answer holds no files. |
+| `<address> sent a file outside the skill's folder: "<path>"` | A file path is absolute or leaves the folder. Nothing is written. |
+| `could not reach <address>: <cause>` | The request failed. |
+
+Each error is printed after `spotlight skills: ` on standard error.
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The skill is written. |
+| `1` | An error. Nothing is written. |
 
 ## spotlight ssh
 
