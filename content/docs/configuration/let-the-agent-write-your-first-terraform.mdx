@@ -1,155 +1,96 @@
 ---
 type: how-to
 icon: SquarePen
-title: Let the agent write your team's first Terraform
-description: Pick a repository and folder in the setup task, talk the setup through with the agent, and review the pull request it opens with your team's lines as Terraform and a GitHub Actions workflow that applies them.
+title: Let your agent write your team's first Terraform
+description: Add Spotlight's setup skill to the repository for your Terraform, let your own agent draft the team's configuration, and apply it once to finish the setup step.
 ---
 
 You need:
 
-- The owner or admin role in the workspace. For anyone else, the step reads
-  `Only a workspace owner or admin can set up configuration as code.`
-- The GitHub App installed on your code repositories and on the repository the
-  configuration goes in. If it isn't,
-  [connect GitHub](/docs/integrations/connect-github) first.
-- A host serving the workspace, or a push pool that names an egress. If you
-  have neither, [run a host](/docs/hosts/run-a-host), or
-  [send push pool runs through an egress](/docs/security/send-push-pool-runs-through-an-egress).
-  A push pool that names no egress can't run the setup chat.
-- If the host or the egress has an [egress allow-list](/docs/security/limit-where-sandboxes-connect),
-  `registry.terraform.io`, `github.com` and `release-assets.githubusercontent.com`
-  on it, so `terraform init` can download Spotlight's provider.
+- An agent on your computer that reads skills, such as Claude Code or Codex.
+- The [`spotlight` command](/docs/reference/cli/spotlight-command), logged in
+  with `spotlight login`.
+- Terraform 1.11 or later, `jq`, and the GitHub CLI `gh`, logged in.
+- A clone of the repository the configuration goes in, and clones of the
+  team's code repositories.
+- The owner or admin role in the workspace, for the first `terraform apply`.
 
-## Start the setup chat
+## Add the setup skill
 
 1. In the **Inbox**, open **Set up your team**. **Set up configuration as
-   code** shows a form once the GitHub App is installed, and a host serves the
-   workspace or a push pool names an egress.
-2. From **Repository**, choose the repository the configuration goes in. Leave
-   the folder as `spotlight`, or type the path of another folder from the
-   repository root, as in `infra/spotlight`.
-3. Under **Repositories**, tick the code repositories the agent should read.
-4. Choose the agent. The form reads
-   `Spotlight lets this repository's GitHub Actions plan pull requests and apply its default branch.`
-   Click **Start setup chat**.
+   code** shows the command `spotlight skills add setup`.
+2. In the repository the configuration goes in, run:
 
-The chat opens on the **Agent** page, with every repository you chose checked
-out. If the folder or repository is rejected, a message at the bottom of the
-page says why, and the form keeps what you wrote.
+   ```sh
+   spotlight skills add setup
+   ```
 
-A chat is seen only by the person who started it. If someone else on the team
-started the setup chat, the step says who, and the pull request link appears
-for everyone once it is open.
+   It writes the skill to `.claude/skills/spotlight-setup/` and
+   `.agents/skills/spotlight-setup/`. See
+   [`spotlight skills add`](/docs/reference/cli/spotlight-command#spotlight-skills-add).
 
-## Check the trusts and repository variables
+## Let your agent draft the configuration
 
-Before the chat starts, Spotlight reads the configuration repository's default
-branch and creates two
-[OIDC trusts](/docs/reference/terraform/oidc-trust#trusts-the-setup-creates)
-for the repository's GitHub Actions, with you as their creator:
+1. In the same repository, ask your agent to run `/spotlight-setup`.
+2. Answer its two questions: which repositories the team works in, and which
+   folder holds the Terraform. It suggests `spotlight/`.
+3. Read what it found in each repository and what it would change from the
+   [built-in lines](/docs/reference/built-ins/built-in-lines). Agree before it
+   drafts.
 
-- `github-pull-requests`: a pull request may plan.
-- `github-apply`: a push to the default branch may apply, with the
-  `configure`, `secrets` and `runners` scopes.
+The agent writes into the folder:
 
-If trusts with these keys exist, for example from a setup with another
-repository, Spotlight changes them to match the repository you chose.
-
-Spotlight then sets the repository variables `SPOTLIGHT_URL`,
-`SPOTLIGHT_PLAN_TRUST` and `SPOTLIGHT_APPLY_TRUST`. If the GitHub App does not
-have the permission **Variables: read and write**, Spotlight does not set them,
-and the pull request lists them for you to add. See
-[Let the App set repository variables](/docs/integrations/connect-github#let-the-app-set-repository-variables).
-
-## Talk it through
-
-Answer the agent in the chat. It reports what it found in each repository and
-tool and what it would change from the
-[built-in lines](/docs/reference/built-ins/built-in-lines), and asks about
-anything unclear. The agent is briefed to call only the tools' read calls, and
-to draft nothing until you agree. A tool that needs approval is dismissed in a
-chat.
-
-## Review the pull request
-
-The agent writes into the folder you chose:
-
-- the workspace's current configuration, one file for each concern, such as
-  `line-<team>-<line>.tf` for each line, with each line's `source` naming its
-  own file
+- the workspace's current configuration, exported from Spotlight, one file for
+  each concern, such as `line-<team>-<line>.tf`
 - the `backend` that keeps the Terraform state: the team's own, or
-  [Spotlight's](/docs/configuration/keep-terraform-state-in-spotlight) when
-  the team has none, and a `README.md`
-- a prompt file for each station, `prompts/<team>/<line>/<station>.md`, adapted
-  to what it learned
-- each station's `setup` and `check` commands
-- a `judge` for each `work` station, with its `claims` written in the block:
-  short statements that a good run at that station makes true for the team
+  [Spotlight's](/docs/configuration/keep-terraform-state-in-spotlight)
+- a prompt file for each station, `prompts/<team>/<line>/<station>.md`
+- each station's `setup` and `check` commands, and a `judge` for each `work`
+  station
 - skills adopted from the team's own rules files
 - a `reviews` policy from `CODEOWNERS`, and `match` hooks for risky paths
-- the two trusts as `spotlight_oidc_trust` resources, with `import`
-  blocks
+- two [OIDC trusts](/docs/reference/terraform/oidc-trust) for the
+  repository's GitHub Actions: `github-pull-requests` may plan, and
+  `github-apply` may apply from the default branch
 
-At the repository root, it adds the workflow `.github/workflows/spotlight.yml`.
-On a pull request that changes the folder, the workflow runs
-`terraform fmt -check`, `terraform init`, `terraform validate` and
-`terraform plan` through the `github-pull-requests` trust. On a push to the
-default branch, it runs `terraform apply` through the `github-apply` trust.
-When Spotlight keeps the state, each job first downloads `spotlight` and signs
-in to the state with
-[`spotlight token`](/docs/reference/cli/spotlight-command#spotlight-token),
-through the same trust.
+At the repository root, it adds `.github/workflows/spotlight.yml`. It runs
+`terraform plan`, and opens a pull request with `gh`. The agent never applies.
 
-It runs `terraform init`, `terraform fmt`, `terraform validate` and
-`terraform plan`, signed in to Spotlight's state with the run's token when
-Spotlight keeps it, commits on a branch such as `spotlight-configuration`, and
-opens a pull request. The description lists each departure from the built-in
-lines with the files it rests on, the stations that have a judge and what
-their claims check, followed by the plan. The plan should import
-what already exists and change only what the agent adapted.
+## Apply it once
 
-**Set up configuration as code** now has a check mark. Expand it and click
-**Open pull request**. The step reads
-`GitHub Actions: pull requests in <repository> plan, and pushes to <defaultBranch> apply.`
-If Spotlight could not set the variables, it also reads
-`Add the repository variables that the pull request lists.`
+GitHub Actions can sign in to Spotlight only after the trusts exist. Apply the
+first time from your computer, before you merge:
 
-The agent never applies anything. Before you merge:
+1. Review the pull request, and check out its branch.
+2. In the folder, run:
 
-1. In the repository's **Settings**, under **Secrets and variables** and then
-   **Actions**, add what the pull request lists: the `TF_VAR_` secrets, the
-   credentials of the state backend if it is not Spotlight's, and the
-   repository variables if Spotlight could not set them.
-2. Review the pull request and merge it. The workflow applies the
-   configuration from the default branch.
+   ```sh
+   export TF_HTTP_PASSWORD=$(spotlight token)
+   terraform init
+   terraform apply
+   ```
 
-## If the default branch is not protected
+3. Set the repository variables. Use your Spotlight address and the trust ids
+   that the apply prints:
 
-If merging into the default branch needs no approving review, anyone who can
-push to it can
-change the workspace's configuration through the `github-apply` trust. The pull
-request says this first, and the step shows a warning icon.
+   ```sh
+   gh variable set SPOTLIGHT_URL --body <Spotlight address>
+   gh variable set SPOTLIGHT_PLAN_TRUST --body <github-pull-requests id>
+   gh variable set SPOTLIGHT_APPLY_TRUST --body <github-apply id>
+   ```
 
-On GitHub, protect the default branch with a branch protection rule or a
-ruleset that requires at least one approving review. Spotlight counts either
-as protection, and nothing less. Reading a branch protection rule needs the
-GitHub App's **Administration** read permission; without it, Spotlight sees
-only rulesets.
+4. Merge the pull request.
 
-## If the pull request has no plan
+When the apply changes the workspace's configuration, **Set up configuration
+as code** gets a check mark for every team in the workspace. From then on, the workflow plans each pull request and
+applies the default branch.
 
-The agent opens the pull request without a plan when `terraform init` cannot
-download the provider. Its note in the chat says so. Add the three hosts above
-to the host's allow-list with
-[`spotlight host config set egress-allow=<list>`](/docs/hosts/run-a-host#change-the-host-settings),
-and ask the agent in the chat to plan again.
+If the default branch needs no approving review, anyone who can push to it can
+change the workspace through the `github-apply` trust. Protect it with a rule
+that requires at least one approving review.
 
 ## Related
 
 - [Why configuration lives in Terraform](/docs/configuration/why-configuration-lives-in-terraform)
-- [Plan work with the agent](/docs/tasks/plan-work-with-the-agent)
 - [Run Terraform from GitHub Actions without a stored token](/docs/configuration/run-terraform-from-github-actions)
-- [The run's Spotlight token](/docs/reference/hosts/egress#the-runs-spotlight-token),
-  the token the setup chat's run gets.
-- [`setup-pull-request`](/docs/reference/built-ins/built-in-tools-and-skills#setup-pull-request),
-  the tool the agent opens the pull request with.
+- [Keep Terraform state in Spotlight](/docs/configuration/keep-terraform-state-in-spotlight)

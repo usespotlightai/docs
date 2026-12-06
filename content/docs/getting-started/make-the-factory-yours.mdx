@@ -18,8 +18,10 @@ The web app only shows the factory; changes to it are made in Terraform
 
 You need:
 
-- The workspace from the Start guide, with your computer still connected to it.
-- Terraform 1.11 or later, and `git`.
+- The workspace from the Start guide, with your computer still connected to it,
+  and the `spotlight` command logged in to it.
+- An agent on your computer that reads skills, such as Claude Code or Codex.
+- Terraform 1.11 or later, `git`, `jq`, and the GitHub CLI `gh`, logged in.
 - A GitHub repository, and Spotlight's GitHub App installed on it. Once it is
   installed, **Install the GitHub App** in **Set up your team** has a check
   mark. [Connect GitHub](/docs/integrations/connect-github) covers the install.
@@ -29,16 +31,40 @@ You need:
 <Steps>
 <Step>
 
-In Spotlight, open **Inbox** and then **Set up your team**. Under **Set up
-configuration as code**, choose your repository from **Repository**. Leave the
-folder as `spotlight`, and click **Start setup chat**.
+In a terminal, clone your repository and open it:
+
+```bash
+git clone https://github.com/<owner>/<repository>.git
+cd <repository>
+```
 
 </Step>
 <Step>
 
-The chat opens on the **Agent** page. The agent reads your repository and the
-team's tools, then says what it found and what it would change from the
-built-in lines. Reply:
+Add Spotlight's setup skill to the repository:
+
+```bash
+spotlight skills add setup
+```
+
+The command ends with:
+
+```text
+Ask your agent: /spotlight-setup
+```
+
+</Step>
+<Step>
+
+Start your agent in the repository and send it `/spotlight-setup`. It asks
+which repositories the team works in, and which folder holds the Terraform.
+Answer with your repository, and keep the folder `spotlight/`.
+
+</Step>
+<Step>
+
+The agent reads your repository and the team's tools, then says what it found
+and what it would change from the built-in lines. Reply:
 
 ```text
 Go ahead.
@@ -47,49 +73,28 @@ Go ahead.
 </Step>
 <Step>
 
-The agent writes the team's Terraform into the `spotlight/` folder of your
-repository and opens a pull request. Its note ends with a link to it.
-
-Go back to **Set up your team**. **Set up configuration as code** now has a
-check mark. Expand it and click **Open pull request**. Notice a
-`line-<team>-<line>.tf` file for each line, and the `prompts/` folder, with one
-file for each station's prompt. Merge the pull request on GitHub.
+The agent writes the team's Terraform into the `spotlight/` folder and opens a
+pull request. Its last message has a link to it. Open the pull request, and
+notice a `line-<team>-<line>.tf` file for each line, and the `prompts/` folder,
+with one file for each station's prompt.
 
 </Step>
 <Step>
 
-In a terminal, clone your repository and open the folder:
+Check out the pull request's branch, and open the folder:
 
 ```bash
-git clone https://github.com/<owner>/<repository>.git
-cd <repository>/spotlight
+gh pr checkout <pull request number>
+cd spotlight
 ```
 
 </Step>
 <Step>
 
-Terraform needs a workspace token, a key that lets it change the workspace. In
-Spotlight, open **Settings** from the workspace menu, then **API access**, and click
-**Create a token**. A form titled "Create a token" opens.
-
-</Step>
-<Step>
-
-Under **Name**, type `terraform`. Leave **Configure** selected, which lets the
-token change the workspace's configuration. Notice **Expires after** says
-**90 days**: the token stops working then. Click **Create token**.
-
-The page shows the token under "Copy the terraform token now". Click **Copy
-token**. Spotlight shows it only this once.
-
-</Step>
-<Step>
-
-In the terminal, give Terraform the token and Spotlight's address:
+Give Terraform the token of your login, for the state that Spotlight keeps:
 
 ```bash
-export SPOTLIGHT_URL=https://app.usespotlight.ai
-export SPOTLIGHT_API_TOKEN=<workspace token>
+export TF_HTTP_PASSWORD=$(spotlight token)
 ```
 
 </Step>
@@ -106,8 +111,19 @@ The plan imports what the workspace already has, and changes only what the
 agent adapted. Type `yes`. The apply ends with:
 
 ```text
-Apply complete! Resources: <n> imported, 0 added, <n> changed, 0 destroyed.
+Apply complete! Resources: <n> imported, <n> added, <n> changed, 0 destroyed.
 ```
+
+In Spotlight, **Set up configuration as code** in **Set up your team** now has
+a check mark.
+
+</Step>
+<Step>
+
+Set the repository variables that the pull request lists, then merge the pull
+request on GitHub. From then on, GitHub Actions plans each pull request and
+applies the default branch. In this tutorial, you go on applying from your
+computer.
 
 </Step>
 </Steps>
@@ -237,9 +253,8 @@ you asked for.
 
 From here:
 
-- [Let the agent write your team's first Terraform](/docs/configuration/let-the-agent-write-your-first-terraform)
-  has the agent adapt every station to the team's code and tools, as a pull
-  request.
+- [Let your agent write your team's first Terraform](/docs/configuration/let-the-agent-write-your-first-terraform)
+  covers the setup skill, the trusts and the repository variables.
 - [Run Terraform from GitHub Actions without a stored
   token](/docs/configuration/run-terraform-from-github-actions) plans every pull
   request to the repository and applies what is merged.
