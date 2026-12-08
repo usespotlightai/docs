@@ -743,8 +743,10 @@ A work station's page has these tabs:
 
 | Tab | Address | Shows |
 | --- | --- | --- |
-| Config | The page's own address | The station's config, read-only. See [Config tab](#config-tab). |
-| Activity | `…/activity` | How the station's runs went. See [Activity tab](#activity-tab). |
+| Activity | The page's own address | How the station's runs went. See [Activity tab](#activity-tab). |
+| Config | `…/config` | The station's config, read-only. See [Config tab](#config-tab). |
+
+Any other tab in the address opens Activity.
 
 ### Config tab
 
@@ -770,14 +772,29 @@ The picker beside the station's name chooses "Live config", the default, or
 an [Insights period](/docs/reference/app/insights#period), kept in the address
 as `?period=<period>`.
 
+While no run has reached the station, the tab shows only "No runs yet",
+`This station runs when a task reaches it. Its runs, signals and canaries show here after the first runs.`
+and "Create a task", which opens the station's line. Under it, "What needs
+attention" lists what keeps config search back, when anything does. The period
+picker does not show.
+
 | Part | Shows |
 | --- | --- |
 | Latest runs on this config | On "Live config". The tiles of [Station outcomes](#station-outcomes). Before a run has run a config, `No run on a config yet.` |
 | `Runs in the <period>` | In a period, as in `Runs in the past 30 days`. The tiles "Runs", "Outcomes", "Cost" and "Median run" of the Insights [Stations tab](/docs/reference/app/insights#runs), for the station alone, each with its change against the period before. With no runs in the period, "No runs in this period" and `The station’s runs show here once it runs in this period.` |
 | What needs attention | See below. On "Live config", it compares the past 30 days. |
+| Canary | The station's latest canary: its result, its guards against live, its spend, and "Stop" while it runs. `Pull request #<number>` opens its config pull request. With none, `No canary has run here. A canary starts when a person approves a config pull request for this station.` |
 | Recent runs | See [Station outcomes](#station-outcomes). In a period, it still shows the live config, marked "Live config". |
 
-"What needs attention" lists the station's signals that declined over the
+"What needs attention" first lists what keeps config search back, each reason
+as a title with what to do under it. A reason that needs a fix shows a warning
+icon. A reason that clears as people accept work, a station with no judge, or
+searches a person turned off shows an info icon. When searches are off, only
+that reason shows. While no recent run reached the station, no reason names its
+runs. "Ask the agent" beside a reason the agent can fix opens the Agent page
+with the station attached and the fix written.
+
+It then lists the station's signals that declined over the
 period, or that fall below team benchmarks, as under "Stations worth
 improving" on [Insights](/docs/reference/app/insights#overview). Hovering the
 title shows `Signals that have declined over the <period> or fall below team benchmarks.`
@@ -797,7 +814,7 @@ With both, they are headed "Run failures" and "Task failures". A reason with
 one run opens that run; another opens the Traces tab at the station's failed
 runs. A task failure that one task raised opens the Traces tab at that task. A
 hook the loop guard stopped shows only among task failures. With no failures,
-`No runs failed.`
+"Why runs failed" does not show.
 
 ### Judge and alerts
 
@@ -937,7 +954,7 @@ are shown in these places:
 | Where | Shows |
 | --- | --- |
 | "Latest runs on this config", on the station's [Activity tab](#activity-tab) | Tiles for "Runs", "Outcomes", "Cost" and "Median run", over the live config: the newest config that ran, in its newest group and in earlier groups of it that only groups that never started separate from it. The newest group of another config that ran ends it and is not counted. "Outcomes" reads `<share> accepted`, with a bar of each [resolution](#run-resolution)'s share; hovering it shows each resolution as `<n> of <runs> runs`, and the merged tasks as `<n> tasks`. "Runs" draws the resolutions of the newest group with a recorded config as a strip, oldest first; "Cost" and "Median run" draw that group's costs and durations run by run, when they vary. Before a run has run a recorded config, `No run on a config yet.` When the outcomes cannot be read, the tiles are not shown. |
-| "Recent runs", on the station's [Activity tab](#activity-tab) | The latest 8 runs of the newest group with a recorded config, whether its runs started or not, one row each. With none, "No runs on this config yet" and `Runs on earlier configs are under All runs.`, or, when the station has no runs, "No runs yet" and `Latest runs show here once tasks reach this station.` To a person who may not read the outcomes, `Only team members can see this station's runs`. "All runs" opens the Insights Traces tab at the station. |
+| "Recent runs", on the station's [Activity tab](#activity-tab) | The latest 8 runs of the newest group with a recorded config, whether its runs started or not, one row each. With none, "No runs on this config yet", and `Runs on earlier configs are under All runs.` when the station has runs. A station no run has reached shows the empty Activity tab instead. To a person who may not read the outcomes, `Only team members can see this station's runs`. "All runs" opens the Insights Traces tab at the station. |
 | "Live config", on the station's [Config tab](#config-tab) | The newest group with a recorded config, whether its runs started or not, and the day its first run ended. |
 
 Runs are grouped by config, in the order they started: each group contains runs
