@@ -196,8 +196,8 @@ first, it is superseded: it keeps its numbers and has no verdict. See
 
 A SHA-256 of the config a task's run was given at its station: the prompt,
 harness, model, effort, harness profile, the line's image, repositories and
-their setup commands, skills, tools, the decisions and memories switches, and
-the judge. Runs with the same
+their setup commands, skills, tools, the decisions and memories switches, the
+memory files that stand for the station, and the judge. Runs with the same
 fingerprint ran the same config. The web app shows its first 8 characters. See
 [Config](/docs/reference/app/tasks-runs-and-the-inbox#config).
 
@@ -267,7 +267,7 @@ Spotlight draws from what an agent said during a run at a station with
 To remove a resource, such as a team, a line or a secret, through the web app,
 the resource API or Terraform. A workspace or a team can be deleted only when
 it has no resources left. Spotlight then deletes the records that belong to it,
-such as its tasks and notices. A [memory](#memory) is retired, not deleted. See
+such as its tasks and notices. See
 [Resource API](/docs/reference/api/resource-api).
 
 ## Dispute
@@ -332,6 +332,15 @@ A person who wrote in a task's conversation, other than its assignee. A
 follower sees the task's open conversations and runs in their inbox, under
 "Following", and cannot answer them. See
 [Following](/docs/reference/app/tasks-runs-and-the-inbox#following).
+
+## Forget
+
+To propose from inside a run that the team stops using a
+[memory](#memory), with `spotlight forget <key>`. Spotlight deletes the
+memory's file in the task's memory pull request, and the memory stops standing
+once a person merges it and the change is applied. A person forgets a memory by
+deleting its file. See
+[spotlight forget](/docs/reference/cli/agent-commands#spotlight-forget).
 
 ## Frontier
 
@@ -432,8 +441,8 @@ across every team in a workspace. See
 
 ## Inbox request
 
-An inbox item on a task that is not the task's conversation: a memory review
-or a station alert. Nothing waits on it. See
+An inbox item on a task that is not the task's conversation: proposed
+memories or a station alert. Nothing waits on it. See
 [The inbox](/docs/reference/app/tasks-runs-and-the-inbox#the-inbox).
 
 ## Incidental
@@ -563,43 +572,40 @@ it. See [Marks](/docs/reference/events/github-events#marks) and
 
 ## Memory
 
-Something a team knows that its repository can't tell, such as a rationale, a
-rejected approach, a failure, an environment quirk, a correction or a
-preference. A station with `memories: true` drafts proposed memories after each
-completed run, and each time a run waits for a person, from what the agent said
-and from what people said on the task.
-Each is stored with the steps and notes it cites. The run's memories arrive
-as one item in the inbox, where a teammate approves, edits or rejects each one.
-A memory from outside the team, such as a review of an outside author's pull
-request, cannot be approved together with other memories. Approved memories
-become active; rejected ones are stored, and the newest of them are shown to the
-drafter. The team's Memory page
-lists the active ones, filtered by line, station, repository, path or kind. There
-you can write a memory yourself, correct one (the correction replaces it) or
-retire one with a reason; retired memories stay readable under Retired. Each
-active memory has a handle, such as `M-12`, and runs are briefed with the ones
-that are most relevant to their work, whatever harness they run. Every memory
-that applies to a run is also laid out in its working copy under
-`.spotlight/memory`, for the agent to search; it can also search with
-`spotlight recall`, propose one itself with `spotlight remember`, and propose
-to retire one with `spotlight forget`; such a proposal waits in the inbox beside
-the run like a drafted one. Memories learned at another line or station about
-the same repositories are laid out apart, under `elsewhere/`. When the agent
-uses a path a memory is about, the memory is shown to it then. Once a week,
-[memory upkeep](/docs/reference/app/tasks-runs-and-the-inbox#memory-upkeep)
-proposes to retire or merge memories that are out of date. "Memories" on
-each run's page lists the memories it was briefed with or recalled, and what it
-proposed, and the Memory page shows how many runs used each memory. See
-[Station fields](/docs/reference/terraform/line#station-fields) and
+Something a team knows that its repository can't tell, such as why an approach
+was taken or dropped, a trap in the code or in how the team works, or a
+correction from a person. Each memory is a markdown file in the team's
+Terraform repository, applied by a [memory set](#memory-set), and named by its
+[key](#memory-key). It may name a repository and paths it is about. Runs are
+briefed with the memories most relevant to their work, whatever harness they
+run, and every memory that applies to a run is also in its working copy at
+`.spotlight/memory/<key>.md`. When the agent uses a path a memory is about, the
+memory is shown to it then. The agent can search them with `spotlight recall`,
+and propose to remember or forget one with `spotlight remember` and
+`spotlight forget`. Spotlight writes what the runs of a task propose into a
+pull request, and a memory stands once a person merges it and the change is
+applied. The team's Memory page lists the standing memories, read-only, with
+links to their files. "Memories" on each run's page lists the memories it was
+briefed with or recalled, and what it proposed. See
+[`spotlight_memories`](/docs/reference/terraform/memories) and
 [Agent commands](/docs/reference/cli/agent-commands#spotlight-recall).
 
-## Memory handle
+## Memory key
 
-The short id of a [memory](#memory), such as `M-12`. A memory keeps its handle
-when it is retired. `spotlight recall <handle>` reads that memory, and
-`spotlight remember --supersedes <handle>` proposes a memory that replaces an
-active memory. A memory handle is not a [mark](#mark). See
-[spotlight recall](/docs/reference/cli/agent-commands#spotlight-recall).
+The name of a [memory](#memory): its file name, after its line and station
+keys when its set has them, as in `uploads-retry`, `delivery/uploads-retry` or
+`delivery/implementation/uploads-retry`. `spotlight recall <key>` reads that
+memory, and `spotlight forget <key>` proposes to forget it. A memory key is not
+a [mark](#mark). See
+[Memory keys](/docs/reference/terraform/memories#memory-keys).
+
+## Memory set
+
+The [memories](#memory) of one scope of a team: the whole team, a line, or a
+station of a line. A `spotlight_memories` resource applies one set from the
+files of one folder. When the set names that folder as its `source` and the
+files match it, Spotlight may open pull requests into it. See
+[`spotlight_memories`](/docs/reference/terraform/memories).
 
 ## Metered call
 
@@ -730,8 +736,8 @@ optionally only while the task is at a given station. See
 ## Recall
 
 To read what a team remembers from inside a run. `spotlight recall "<words>"`
-searches the bodies of the team's active memories, and
-`spotlight recall <handle>` reads one memory. The run's page shows the recalled
+searches the bodies of the team's standing memories, and
+`spotlight recall <key>` reads one memory. The run's page shows the recalled
 memories with the briefed memories, under "Supplied to the agent". See
 [spotlight recall](/docs/reference/cli/agent-commands#spotlight-recall).
 
@@ -778,10 +784,10 @@ release, or that reports no release. A release is not a harness version. See
 
 ## Remember
 
-To propose a memory from inside a run with `spotlight remember`. The proposal
-waits in the inbox beside the run until a teammate approves it, as written or
-edited, or rejects it. Only an approved memory becomes active and gets a
-[handle](#memory-handle). See
+To propose a memory from inside a run with `spotlight remember`. Spotlight
+writes it as a file into the task's memory pull request, and the memory stands
+once a person merges it and the change is applied. Where Spotlight cannot
+write it, it waits in the inbox to be copied. See
 [spotlight remember](/docs/reference/cli/agent-commands#spotlight-remember).
 
 ## Replay
@@ -857,14 +863,6 @@ A queued run kept for one runner that a push pool provisioned. Only that
 runner can claim the run, and it must claim it within 5 minutes. When the
 reservation expires, Spotlight provisions a runner again. See
 [Provision call](/docs/reference/events/provision-call#failures).
-
-## Retire
-
-To stop the use of a [memory](#memory). A person retires an active memory with
-a reason, or a newer memory that corrects it replaces it. A retired memory
-stays readable under Retired on the Memory page, and runs are not briefed with
-it. Only memories are retired; other things are deleted. See
-[Team pages](/docs/reference/app/web-app#team-pages).
 
 ## Revision
 

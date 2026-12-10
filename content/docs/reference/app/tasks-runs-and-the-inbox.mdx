@@ -2,7 +2,7 @@
 type: reference
 icon: BookText
 title: Tasks, runs and the inbox
-description: Task fields and states, notes, handovers and moves, run states, run endings, failure codes, configs, spend, people's verdict, a station's judge and alerts, station outcomes, the inbox and its notices, memory reviews, station alerts, approvals, chats and attachments.
+description: Task fields and states, notes, handovers and moves, run states, run endings, failure codes, configs, spend, people's verdict, a station's judge and alerts, station outcomes, the inbox and its notices, proposed memories and memory pull requests, station alerts, approvals, chats and attachments.
 ---
 
 A task is at one station of a line. Runs work it; people answer it from the
@@ -593,6 +593,7 @@ config. A chat's run records none.
 | Skills | Each team and catalog skill enabled, with a SHA-256 of its files. Built-in skills are left out. |
 | Tools | The tools the station enables, with the tools of its skills. |
 | Decisions, memories | Whether the station asks its agent to record decisions and to propose memories. |
+| Memory files | The key and the SHA-256 of each memory file that stands for the station: the team's, its line's and its own. A memory pull request that is applied changes the config of every station it reaches. |
 | Judge | The SHA-256 of the judge's claims and pass threshold, when the station has a [judge](/docs/reference/terraform/line#judge-fields) block. The station's alerts are not part of the config. |
 
 The run's [config fingerprint](/docs/reference/glossary#config-fingerprint) is
@@ -1076,7 +1077,7 @@ the item's station, or `The task moved on to <Station>. Nothing is left to answe
 The station name links to the task's latest run at that station, or to the task
 if no run started there.
 
-[Memory reviews](#memory-reviews) and [station alerts](#station-alerts) are
+[Proposed memories](#proposed-memories) and [station alerts](#station-alerts) are
 inbox requests: items on a task that are not its conversation. Nothing waits
 on an inbox request.
 
@@ -1224,117 +1225,94 @@ reads `No longer waiting for you.` Resolving is
 `204`, or `404` for a notice of a team the caller is not a member of. Deleting
 a team deletes its notices.
 
-### Memory reviews
+### Proposed memories
 
 An item is raised for a run when it proposes at least one
-[memory](/docs/reference/glossary#memory): drafted after the run, or each time
-it waits for a person, at a station with `memories: true`, or proposed by the
-agent with
-[`spotlight remember`](/docs/reference/cli/agent-commands#spotlight-remember).
-The item reads `A run proposed memories for the team.` It is resolved, and reads
-`Proposed memories decided.`, once no memory of the run is left to decide:
-every one is approved or rejected, or a later drafting has dropped the
-undecided ones.
+[memory](/docs/reference/glossary#memory) to remember, with
+[`spotlight remember`](/docs/reference/cli/agent-commands#spotlight-remember),
+or to forget, with
+[`spotlight forget`](/docs/reference/cli/agent-commands#spotlight-forget).
+The item reads `A run proposed memories for the team.` It is resolved, and
+reads `Proposed memories decided.`, once every memory the run proposed is
+merged or closed.
 
 It reaches the inbox of the task's assignee, or of everyone who can see the
 team when the task has no assignee. The item shows the run's conversation,
-then a summary line that folds the cards and starts open. `<proposed>` is how
-many memories the run proposed, and `<open>` how many are still undecided:
+then a card for each proposed memory with its text, its key, where it applies,
+any repository and paths it is about, and the steps and notes it cites. A
+proposal to forget a memory shows the memory's key and why it is wrong.
 
-- `<agent> proposed <proposed> memories · <open> to review`, or
-  `<agent> proposed 1 memory · 1 to review`;
-- `<agent> proposed <proposed> memories · all decided`, or
-  `<agent> proposed 1 memory · all decided`.
+Each proposal is in one of these states:
 
-`<agent>` is the run's harness, or "The agent" when it is not known. Each
-memory is a card titled "Waiting for your approval" while undecided, then
-`Memory approved by <name>` or `Memory rejected by <name>`, or
-`Memory approved` or `Memory rejected` when the person who decided is not
-known:
-
-| Row | Shows |
+| State | Means |
 | --- | --- |
-| Memory | The memory. |
-| Kind | The kind, with what it means on hover. |
-| Applies to | "The whole team", "This line" or "This station". |
-| Files | `<paths> in <repository>`, or the repository alone for a memory about the whole repository. Only for a memory scoped to a repository. |
-| Source | The notes and steps it was drawn from: each note with a person's name, "A teammate" or "Another tool", and each step with the run's harness or "The agent". |
+| `proposed` | Not written to a pull request yet, or waiting to be copied by hand. |
+| `opened` | Written into the task's memory pull request, which is open. |
+| `merged` | Its pull request merged, or an apply brought its file in, or took the file out for a proposal to forget. |
+| `closed` | Its pull request closed unmerged, or a person rejected it. |
 
-An undecided card has a copy icon, an edit icon, "Reject" and "Approve". The
-edit icon changes the memory in place, at most 1,000 characters. While it is
-edited, "Reject" becomes "Cancel", which puts the memory back, and "Approve",
-which keeps it as edited, is off while the text is empty. A decided card keeps
-the copy icon, with "Reject" and "Approve" off.
+#### The memory pull request
 
-- An approved memory becomes active, with a new handle. If it corrects an active
-  memory, that one is retired in its favour.
-- A rejected memory is kept and never briefed. When a station drafts
-  memories, the drafter is shown the 20 newest memories the team rejected in
-  the last 90 days that apply where the run ran. `spotlight remember` does not
-  check rejected memories.
-- A memory from outside the team cannot be approved together with other
-  memories in one request. The web app approves one memory at a time.
-- When a later run's drafting finds something to draw on, it drops every
-  undecided drafted memory of the task's earlier runs, whether or not it
-  proposes any itself. Memories proposed with `spotlight remember` stay.
-- Nothing waits on a review. The task moves on as it would without one.
+Spotlight writes the proposals of one task into one pull request in each
+repository it writes to, through its GitHub App:
 
-A memory proposed with
-[`spotlight forget`](/docs/reference/cli/agent-commands#spotlight-forget)
-retires a memory. Its card shows "Retires", the handle of the memory, and
-"Reason", why it no longer applies, above the memory itself, and it has no edit
-icon. Approving it retires the memory with that reason; rejecting it keeps the
-memory. When the memory was retired or replaced first, the card reads
-`<handle> is no longer active, so this retirement no longer applies.`, and only
-"Reject" is on.
-When the memory is retired or replaced after the approval but before it is
-retired, nothing changes and the card reads "No longer applies".
+- The branch is `spotlight/memory-<id>`, where `<id>` is the first 8
+  characters of the task's id, and the base is the repository's default
+  branch.
+- A new memory goes into the most specific
+  [memory set](/docs/reference/terraform/memories) whose scope covers the
+  memory's scope and that is `writable`: its station's, else its line's, else
+  the team's. Its file is `<source path>/<name>.md`, named after the first
+  words of the memory. A proposal to forget deletes the memory's file from
+  the folder of its set.
+- The title, which is also the commit message, names the files only:
+  `Remember: <file name>`, or `Forget: <file name>` when the first file is
+  deleted, with ` and <n> more` when it changes more files, as in
+  `Remember: uploads-retry-in-the-request.md and 1 more`. The body lists each
+  file with the memory text and any reason to forget it, each in a fenced
+  block, and a link to its run and the steps it cites.
+- When a later run of the task proposes more, or a person rejects a
+  proposal, Spotlight force-pushes the branch with the files that are still
+  proposed. It closes the pull request when nothing is left in it.
+- When a person pushes commits to the branch, GitHub's **Update branch**
+  included, Spotlight stops changing that pull request. The inbox shows its
+  pull request as changed by a person. **Reject** on a memory in it is refused
+  with `This memory is in pull request <url>, which a person pushed commits to,
+  so Spotlight no longer changes it. Remove the memory from the pull request
+  by hand, or close the pull request.` New proposals of the task go into a new
+  pull request once that one is merged or closed.
+- Spotlight records a pull request as merged or closed from GitHub's webhook,
+  and also checks every open memory pull request on GitHub once an hour, so a
+  missed webhook still settles it.
+- When Spotlight cannot reach one repository while it writes, it tries that
+  repository again later. The pull requests of the other repositories are
+  kept.
+- Deleting the task closes its open memory pull requests, and its proposals
+  go after that.
 
-### Memory upkeep
+A person merges the pull request to keep the memories, and can edit the files
+on the branch first. The memories stand from the apply that brings the
+files in. **Reject** on a card takes that memory out of the pull request. Nothing
+waits on a proposed memory: the task moves on as it would without one.
 
-Once a week from a team's first memory, or sooner after 20 more memories
-are added, Spotlight checks the team's active memories and proposes changes. A memory is proposed
-for retirement when:
+#### When Spotlight cannot write it
 
-- the team no longer works in the repository it is about;
-- every path it names is gone from that repository;
-- it was approved at least 90 days ago and no run used it in the last 90 days.
+When no memory set that covers the memory's scope is `writable`, or for a
+proposal to forget, when the memory's set is not, the proposal stays
+`proposed` in the inbox. Its card offers:
 
-Where the team has a completed task or chat run, a session in the team's
-harness, based on the newest such run, also reads up to 200 memories, grouped by where they apply, and proposes to retire one that a newer or more exact
-memory contradicts, or to merge memories of the same kind that apply in the
-same place and say the same thing into one. A memory with a change waiting for a decision is left out of the
-next check, and so is one with a change approved but not yet made. A memory that replaces another, edited on the Memory page or approved from a
-run, and a memory that a merge writes do not count toward the 20. A team that
-had memories before upkeep existed has its first check when Spotlight is updated. After a person keeps a memory, the same finding is not proposed for
-it again for 90 days; a different finding still is.
+- **Copy**: the file text, with frontmatter for any repository and paths, and
+  the folder of the set it belongs in, when the set has a `source`.
+- **Copy as HCL**: the line to add to the set's `files`, or, when the team has
+  no memory set for that scope, a whole `spotlight_memories` resource.
 
-When it proposes at least one change, a notice
-`Some of what the team remembers may be out of date` reaches the team, with how
-many memories to retire and how many sets to merge, and "Review the changes".
-That opens Upkeep under the team's Memory page. It lists each change as a card
-titled `Retire <handle>` or `Merge <handles> into one`, then `Retired <handle>`,
-`Merged <handles>` or `Kept <handle>`, with `by <name>` when the person who
-decided is known, or `No longer applies to <handles>`:
+#### Memories that do not help
 
-| Row | Shows |
-| --- | --- |
-| Found | Why it was proposed: `The paths it names are gone`, `The team no longer works in its repository`, `No run used it in 90 days`, `Another memory says otherwise` or `These memories say the same thing`. |
-| Reason | The reason in full. |
-| `<handle>` | Each memory, linked to it on the Memory page, with its kind and text. |
-| Merged | The one memory a merge writes. Only for a merge. |
-
-An undecided card has "Keep" and "Retire", or "Keep" and "Merge". Approving a
-retirement retires the memory with the reason. Approving a merge writes the new
-memory, and each memory it merges is retired as replaced by it. When one of its memories was retired after the sweep, the
-card reads `<handle> was retired after the sweep, so this change no longer
-applies.`, and only "Keep" is on. When a memory is retired after a person approves
-but before the change is made, nothing changes and the card reads
-`No longer applies to <handles>`. When one of the memories of a merge is retired
-or replaced after the new memory is written, the new memory is retired with the
-reason `<handles> changed before the merge was made, so the merge no longer
-applies.`, and the other memories stay as they were. "Keep" leaves every memory
-as it is. Once every change is decided or no longer applies, the notice closes.
+When Spotlight finds that runs with a memory end no better than runs without
+it, it opens a pull request that deletes the memory's file, on the branch
+`spotlight/forget-<id>`, titled `Forget: <key>`. Merging it forgets the
+memory. Closing it keeps the memory, and the same finding is not proposed for
+that memory again for 90 days.
 
 ### Station alerts
 
