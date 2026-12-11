@@ -1233,8 +1233,8 @@ An item is raised for a run when it proposes at least one
 or to forget, with
 [`spotlight forget`](/docs/reference/cli/agent-commands#spotlight-forget).
 The item reads `A run proposed memories for the team.` It is resolved, and
-reads `Proposed memories decided.`, once every memory the run proposed is
-merged or closed.
+reads `Proposed memories decided.`, once a person selected **Remember** (or
+**Forget**) or **Dismiss** on every memory the run proposed.
 
 It reaches the inbox of the task's assignee, or of everyone who can see the
 team when the task has no assignee. The item shows the run's conversation,
@@ -1246,15 +1246,17 @@ Each proposal is in one of these states:
 
 | State | Means |
 | --- | --- |
-| `proposed` | Not written to a pull request yet, or waiting to be copied by hand. |
+| `proposed` | Waits for a person to select **Remember** (or **Forget**) or **Dismiss**. Spotlight writes nothing for it. |
+| `accepted` | A person remembered it. It waits to be written into the task's memory pull request, or to be copied by hand. The card names who remembered it. |
 | `opened` | Written into the task's memory pull request, which is open. |
 | `merged` | Its pull request merged, or an apply brought its file in, or took the file out for a proposal to forget. |
-| `closed` | Its pull request closed unmerged, or a person rejected it. |
+| `closed` | Its pull request closed unmerged, or a person dismissed it. |
 
 #### The memory pull request
 
-Spotlight writes the proposals of one task into one pull request in each
-repository it writes to, through its GitHub App:
+Spotlight writes the `accepted` proposals of one task into one pull request in
+each repository it writes to, through its GitHub App. A `proposed` one is never
+written:
 
 - The branch is `spotlight/memory-<id>`, where `<id>` is the first 8
   characters of the task's id, and the base is the repository's default
@@ -1271,16 +1273,16 @@ repository it writes to, through its GitHub App:
   `Remember: uploads-retry-in-the-request.md and 1 more`. The body lists each
   file with the memory text and any reason to forget it, each in a fenced
   block, and a link to its run and the steps it cites.
-- When a later run of the task proposes more, or a person rejects a
-  proposal, Spotlight force-pushes the branch with the files that are still
-  proposed. It closes the pull request when nothing is left in it.
+- When a person remembers another proposal of the task, or dismisses one that
+  was remembered, Spotlight force-pushes the branch with the files that are
+  still remembered. It closes the pull request when nothing is left in it.
 - When a person pushes commits to the branch, GitHub's **Update branch**
   included, Spotlight stops changing that pull request. The inbox shows its
-  pull request as changed by a person. **Reject** on a memory in it is refused
+  pull request as changed by a person. **Dismiss** on a memory in it is refused
   with `This memory is in pull request <url>, which a person pushed commits to,
   so Spotlight no longer changes it. Remove the memory from the pull request
-  by hand, or close the pull request.` New proposals of the task go into a new
-  pull request once that one is merged or closed.
+  by hand, or close the pull request.` Memories of the task remembered later go
+  into a new pull request once that one is merged or closed.
 - Spotlight records a pull request as merged or closed from GitHub's webhook,
   and also checks every open memory pull request on GitHub once an hour, so a
   missed webhook still settles it.
@@ -1292,14 +1294,16 @@ repository it writes to, through its GitHub App:
 
 A person merges the pull request to keep the memories, and can edit the files
 on the branch first. The memories stand from the apply that brings the
-files in. **Reject** on a card takes that memory out of the pull request. Nothing
+files in. **Dismiss** on a card takes that memory out of the pull request. Nothing
 waits on a proposed memory: the task moves on as it would without one.
 
 #### When Spotlight cannot write it
 
 When no memory set that covers the memory's scope is `writable`, or for a
-proposal to forget, when the memory's set is not, the proposal stays
-`proposed` in the inbox. Its card offers:
+proposal to forget, when the memory's set is not, a remembered proposal stays
+`accepted`. The inbox item still resolves once every proposal of the run is
+remembered or dismissed, and the card keeps **Copy**, **Copy as HCL** and
+**Dismiss**:
 
 - **Copy**: the file text, with frontmatter for any repository and paths, and
   the folder of the set it belongs in, when the set has a `source`.
