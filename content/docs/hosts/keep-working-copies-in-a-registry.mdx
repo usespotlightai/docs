@@ -1,0 +1,105 @@
+---
+type: how-to
+icon: SquarePen
+title: Keep working copies in a registry
+description: Give each sandbox a Docker volume as its working copy, and keep its archives as artifacts in an OCI registry.
+---
+
+You need a pull pool or trust whose hosts run Docker, and a repository in an
+OCI registry that the hosts can push to and delete from. Each sandbox then
+gets its working copy as a local Docker volume, and each archive of a run is
+an artifact in the repository, tagged with the name of its snapshot.
+
+Each snapshot holds the whole working copy, so each sandbox that opens from
+one downloads all of it. If your hosts can run
+[Pando](/docs/hosts/keep-working-copies-in-pando), it opens a working copy
+without a download and stores only what each run changed.
+
+## Install the hook
+
+On each host machine, install `oras` and `jq`. Then install the hook at the
+release your host runs:
+
+```bash
+curl -fsSL -o /usr/local/bin/spotlight-registry-hook \
+  https://raw.githubusercontent.com/usespotlightai/spotlight/<release>/data-plane/hooks/registry
+chmod 755 /usr/local/bin/spotlight-registry-hook
+```
+
+The user that runs the host must be in the `docker` group. As that user, log
+in to the registry:
+
+```bash
+oras login registry.acme.com
+```
+
+The hook sees only `PATH`, `HOME` and `LANG` of the host, so the login must
+not need other environment variables.
+
+## Name the repository for the store
+
+For a store named `registry-eu`, write the repository to
+`~/.spotlight/working-copy-stores/registry-eu.env` of the user that runs the
+host:
+
+```bash
+REGISTRY_HOOK_REPOSITORY=registry.acme.com/working-copies
+```
+
+The store's name may not contain `/` or start with `.`.
+
+The registry must allow deleting manifests through the registry API. If it
+does not, the host warns each time it tries to remove the artifact of a
+removed archive, and the artifact stays.
+
+While a working copy moves, the hook keeps it in `/var/tmp`. That directory
+needs room for one compressed working copy for each sandbox that opens or
+makes a snapshot at the same time. To use another directory, set
+`REGISTRY_HOOK_TMP`.
+
+The hook packs and unpacks volumes in containers of `alpine:3.21`. To use
+another image that has `tar` and `gzip`, set `REGISTRY_HOOK_TAR_IMAGE`.
+
+Then make it the host's working copy hook:
+
+```bash
+spotlight host config set working-copy-hook=/usr/local/bin/spotlight-registry-hook
+```
+
+## Name the store in Terraform
+
+Set `working_copies` on the pool or trust whose hosts keep the store:
+
+```hcl
+resource "spotlight_runner_pool" "build_machines" {
+  workspace_id = data.spotlight_workspace.acme.id
+  key          = "build-machines"
+  token        = random_password.build_machines.result
+
+  working_copies = {
+    store = "registry-eu"
+  }
+}
+```
+
+Then name the store on `spotlight_workspace_runners`, or on a
+`spotlight_line`, as
+[Keep working copies in Pando](/docs/hosts/keep-working-copies-in-pando#name-the-store-in-terraform)
+shows. A run then goes only to a pool or trust that keeps its store.
+
+## Start from a base
+
+On a host machine of the pool or trust, build a base for a line:
+
+```bash
+spotlight host base base-v1 --line acme/delivery
+```
+
+Then set `base = "base-v1"` in `working_copies` of the pool or trust. The
+base is an artifact tagged `base-v1` in the repository. A sandbox opens from
+the artifact of its task's last archive when the repository holds it and it
+unpacks, else from the base. Without a base, it opens an empty volume. If an
+artifact does not download, the sandbox does not start.
+
+To refresh a base, see
+[Refresh a base](/docs/hosts/keep-working-copies-in-pando#refresh-a-base).
