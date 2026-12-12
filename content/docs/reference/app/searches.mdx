@@ -424,7 +424,9 @@ passes every rule below and that Spotlight may propose. It then opens a
 [pull request](#the-pull-request) for it. When none passes, it picks none, the
 search gets no pull request, and only the people who
 [requested](#automatic-searches) a candidate of it are told. A stopped search gets no pick.
-Nobody picks a candidate by hand.
+Nobody picks a candidate by hand. The one exception is a candidate left to a
+person (`needs-a-person`): the team is sent a [notice](#notices), and can open
+its pull request from the [pattern in Insights](/docs/reference/app/insights#patterns).
 
 | Rule | A candidate passes when |
 | --- | --- |
@@ -432,6 +434,7 @@ Nobody picks a candidate by hand.
 | Held-out cost, aiming for the same success for less | Its gain over the live config on the held-out tasks reads `better` or `within-noise`, and it cost less per run than the live config. |
 | Regression limit | It is not [over the regression limit](#regressions-against-the-live-config). |
 | Overfit | It has no [overfit status](#overfit). |
+| Hiding | Spotlight's hiding checks did not find that it may hide the failure instead of fixing it. For example, it removes a skill or tool that the pattern it was asked to fix names. |
 
 Spotlight does not propose a candidate whose config a person closed a config
 pull request for on GitHub, while the station's live config stays what it was
@@ -449,10 +452,29 @@ A search that picks none records why, as its `pick` `reason`:
 | `station-gone` | The station left its line. |
 | `pull-request-open` | A candidate passes, but a config pull request of the station is open. |
 | `rejected-before` | Every candidate that passes was closed on GitHub before, while the station's live config was the same. |
+| `needs-a-person` | The top-ranked candidate passes every rule but the hiding rule. |
+
+The hiding rule does not hold a candidate for removing a skill or tool that
+its pattern proved unused. A pattern proves that when Spotlight's unused-skill
+check finds that no run used the skill or tool. A tool and a skill of the same
+name are told apart.
+
+When the `reason` is `needs-a-person`, the search keeps that candidate, unless
+a person closed a config pull request of it before while the station's live
+config stayed the same. The pattern's panel in Insights shows its evidence and
+its diff, with **Open config pull request**. Anyone with the
+[`plan` permission](/docs/reference/roles-and-permissions) on the team may
+press it. The search then picks the candidate in that person's name, and
+Spotlight opens its [pull request](#the-pull-request) as it does for its own
+picks. The button gives a conflict while a config pull request of the station
+is open, and once the station's live config is no longer the one the search
+started from.
 
 Past `station-gone`, `pull-request-open` and `rejected-before`, the `reason` is
-the first rule the top-ranked candidate fails. A search that picks none sends
-the team no notice, unless it [stalled](#stalls) on causes a person must fix.
+the first rule the top-ranked candidate fails, in the order of the rules table.
+A search that picks none sends the team no notice, unless it
+[stalled](#stalls) on causes a person must fix, or its `reason` is
+`needs-a-person`.
 It sends each person who requested a candidate of it a notice of their own. See
 [Notices](#notices).
 
@@ -604,6 +626,7 @@ not become the pull request; see below.
 | Spotlight opened a pull request for the picked candidate | `ended` | `Spotlight opened a config pull request for the <station> station` | `Candidate <name> changes <attributes>.`, then `Held-out gain: <gain> points`, or for a search that aims for the same success for less, `Cost per run: <cost> <currency>, against <cost> <currency> for the live config`. Also links to the pull request on GitHub with "Review the pull request". |
 | The pull request could not be opened | `ended` | `Sorry, the config pull request for the <station> station could not be opened` | `Candidate <name> changes <attributes>.`, `Reason: <message>`. |
 | A search ended with no pull request after it [stalled](#stalls) on causes outside the config | `advice` | `The search of the <station> station stalled on causes outside the config` | One point per task, as under [Reflection results](#reflection-results). |
+| A search left its best candidate to a person (`needs-a-person`) | `advice` | `A candidate for <station> needs a person before it becomes a config change` | `Candidate <name>: <finding>`, for each candidate the hiding checks held, then `Spotlight opens no config pull request for such a candidate by itself. If it fixes the cause, open its pull request from the pattern in Insights, or make the change to the station config yourself.` |
 | A search was [skipped](#skip-reasons) for a reason a person must fix | `advice` | `Spotlight cannot search the <station> station` | Advice by reason, below. |
 
 `the <station> station` reads `a station` when the station has no name to
