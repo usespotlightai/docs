@@ -108,15 +108,20 @@ with its seed. The set's health checks apply to the searches after it.
 
 When a due search cannot start, Spotlight records why and looks again later:
 a day later for most reasons, an hour later for `pull-request-open`, at the
-end of the cooldown for `cooldown`, and on the first day of the next month,
-in UTC, for `monthly-ceiling`. The first row that applies decides:
+end of the cooldown for `cooldown`, and for `monthly-ceiling` a day later
+when the line leaves the search `ceiling` out, otherwise on the first day of
+the next month, in UTC. For `set-too-small`, `no-fresh-held-out` and
+`replay-uncalibrated`, it also looks again as soon as the set's runs change.
+
+The first row that applies decides:
 
 | `reason` | When | Notice |
 | --- | --- | --- |
 | `cooldown` | The `cooldown` has not passed since the last search started, or since a person last closed a config pull request of the station on GitHub. | No |
 | `pull-request-open` | A [config pull request](#config-pull-request-states) of the station is `opening`, `opened` or `closing`. | No |
-| `monthly-ceiling` | What the line's searches started this month spent, plus one more `ceiling`, is over `monthly_ceiling`. | No |
+| `monthly-ceiling` | What the line's searches committed this month, plus this search's `ceiling`, is over `monthly_ceiling`. A sized search counts its smallest plan, one round of candidates. | No |
 | `set-too-small` | The set cannot give at least 2 held-out tasks and 3 searched tasks, so it covers fewer than 5 tasks. | No |
+| `replay-uncalibrated` | The set has too few tasks people accepted or sent back, or its newest [calibration](/docs/reference/app/replays#calibration) replayed too few tasks twice, to tell whether replays of the live config agree with people. | Yes |
 | `noisy` | At the search's repeats, the set's [noise](/docs/reference/app/replays#noise) is more than the line's `min_gain` allows. | Yes |
 | `judge-unstable` | The set's newest [calibration](/docs/reference/app/replays#calibration) found the judge giving the same verdict for the same change less than 80% of the time. | Yes |
 | `flaky-checks` | The set's newest calibration found a flaky check. | Yes |
@@ -401,8 +406,12 @@ that follows it. A replay run whose cost was not reported or
 is in another currency counts as the full share a replay run is given, and an
 agent run whose spend is unpriced as the full share an agent run is given. A
 new iteration starts only while what was spent, what the held-out replays need
-and one more iteration fit under the ceiling. An agent run may go over its
-share, so a search can end a little over its ceiling.
+and one more iteration fit under the ceiling. From the start, the search keeps
+what holding out one candidate on every held-out task costs, at the live
+config's price and judging included, so iterations cannot spend it. A
+candidate is held out only when what is left pays for all its held-out tasks;
+one it cannot pay for is not replayed on them. An agent run may go over its share,
+so a search can end a little over its ceiling.
 
 A search's replays run up to 4 at a time, apart from the team's own
 limit of 2 replay runs. See
@@ -416,7 +425,9 @@ passes every rule below and that Spotlight may propose. It then opens a
 [pull request](#the-pull-request) for it. When none passes, it picks none, the
 search gets no pull request, and only the people who
 [requested](#automatic-searches) a candidate of it are told. A stopped search gets no pick.
-Nobody picks a candidate by hand.
+Nobody picks a candidate by hand. The one exception is a candidate left to a
+person (`needs-a-person`): the team is sent a [notice](#notices), and can open
+its pull request from the [pattern in Insights](/docs/reference/app/insights#patterns).
 
 | Rule | A candidate passes when |
 | --- | --- |
@@ -424,6 +435,7 @@ Nobody picks a candidate by hand.
 | Held-out cost, aiming for the same success for less | Its gain over the live config on the held-out tasks reads `better` or `within-noise`, and it cost less per run than the live config. |
 | Regression limit | It is not [over the regression limit](#regressions-against-the-live-config). |
 | Overfit | It has no [overfit status](#overfit). |
+| Hiding | Spotlight's hiding checks did not find that it may hide the failure instead of fixing it. For example, it removes a skill or tool that the pattern it was asked to fix names. |
 
 Spotlight does not propose a candidate whose config a person closed a config
 pull request for on GitHub, while the station's live config stays what it was
@@ -441,10 +453,29 @@ A search that picks none records why, as its `pick` `reason`:
 | `station-gone` | The station left its line. |
 | `pull-request-open` | A candidate passes, but a config pull request of the station is open. |
 | `rejected-before` | Every candidate that passes was closed on GitHub before, while the station's live config was the same. |
+| `needs-a-person` | The top-ranked candidate passes every rule but the hiding rule. |
+
+The hiding rule does not hold a candidate for removing a skill or tool that
+its pattern proved unused. A pattern proves that when Spotlight's unused-skill
+check finds that no run used the skill or tool. A tool and a skill of the same
+name are told apart.
+
+When the `reason` is `needs-a-person`, the search keeps that candidate, unless
+a person closed a config pull request of it before while the station's live
+config stayed the same. The pattern's panel in Insights shows its evidence and
+its diff, with **Open config pull request**. Anyone with the
+[`plan` permission](/docs/reference/roles-and-permissions) on the team may
+press it. The search then picks the candidate in that person's name, and
+Spotlight opens its [pull request](#the-pull-request) as it does for its own
+picks. The button gives a conflict while a config pull request of the station
+is open, and once the station's live config is no longer the one the search
+started from.
 
 Past `station-gone`, `pull-request-open` and `rejected-before`, the `reason` is
-the first rule the top-ranked candidate fails. A search that picks none sends
-the team no notice, unless it [stalled](#stalls) on causes a person must fix.
+the first rule the top-ranked candidate fails, in the order of the rules table.
+A search that picks none sends the team no notice, unless it
+[stalled](#stalls) on causes a person must fix, or its `reason` is
+`needs-a-person`.
 It sends each person who requested a candidate of it a notice of their own. See
 [Notices](#notices).
 
@@ -596,6 +627,7 @@ not become the pull request; see below.
 | Spotlight opened a pull request for the picked candidate | `ended` | `Spotlight opened a config pull request for the <station> station` | `Candidate <name> changes <attributes>.`, then `Held-out gain: <gain> points`, or for a search that aims for the same success for less, `Cost per run: <cost> <currency>, against <cost> <currency> for the live config`. Also links to the pull request on GitHub with "Review the pull request". |
 | The pull request could not be opened | `ended` | `Sorry, the config pull request for the <station> station could not be opened` | `Candidate <name> changes <attributes>.`, `Reason: <message>`. |
 | A search ended with no pull request after it [stalled](#stalls) on causes outside the config | `advice` | `The search of the <station> station stalled on causes outside the config` | One point per task, as under [Reflection results](#reflection-results). |
+| A search left its best candidate to a person (`needs-a-person`) | `advice` | `A candidate for <station> needs a person before it becomes a config change` | `Candidate <name>: <finding>`, for each candidate the hiding checks held, then `Spotlight opens no config pull request for such a candidate by itself. If it fixes the cause, open its pull request from the pattern in Insights, or make the change to the station config yourself.` |
 | A search was [skipped](#skip-reasons) for a reason a person must fix | `advice` | `Spotlight cannot search the <station> station` | Advice by reason, below. |
 
 `the <station> station` reads `a station` when the station has no name to

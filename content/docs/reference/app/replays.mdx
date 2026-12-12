@@ -70,7 +70,7 @@ With no such outcome, the newest run left is added. See [Outcomes](#outcomes).
 
 | A refresh runs | When |
 | --- | --- |
-| On a schedule | 7 days after the last refresh for a set of 30 runs, and 1 day after it for a set of fewer. A set never refreshed is refreshed at once. |
+| On a schedule | 7 days after the last refresh for a set of 30 runs, and 15 minutes after it for a set of fewer than 30 runs. A set never refreshed is refreshed at once. |
 | Before a search | Each time Spotlight starts a search of the set. |
 
 A refresh does not run while the set is in use: while a replay of it is
@@ -419,14 +419,32 @@ change to the station's config, calibrates the set. The baseline of a
 
 The calibration replays each run 3 times, or the search's repeats when more.
 Its ceiling comes out of the search's ceiling, which also keeps room for the
-[replay with the answer](#replay-with-the-answer) that follows it. Once it
-finishes, every change whose check passed or failed is checked a second time,
+[replay with the answer](#replay-with-the-answer) that follows it. Once its
+own runs are priced, its ceiling grows to what two runs of each task cost at
+that price, the pair a reading compares, up to the first 10 tasks people
+decided. It may take the answer's room for that, and the replay with the
+answer then gets what is left; no replay with the answer starts when no room
+is left. A search on a set that would skip it as
+[`replay-uncalibrated`](/docs/reference/app/searches#skip-reasons) does not
+start when its ceiling cannot pay for that at the live config's price, and
+says the ceiling it needs. Once the calibration finishes, every change whose
+check passed or failed is checked a second time,
 and every change the judge gave a verdict on is judged a second time. A second
 judging or check never changes a run's result. Its
 finishing then starts the replay with the answer.
 
 A search that calibrates the set starts before the set's health is measured,
 so the health checks apply from the next search.
+
+A person can also calibrate the set from the station page. Its plan prices a
+run from the config's newest replay that finished or priced 10 runs. The
+config's own live runs replace that price when they ended after the replay
+started and cost more. After 10 priced runs, a calibration a person started
+stops as `mispriced` when its runs cost more than 1.5 times the plan's price
+and the ceiling no longer pays for a reading. The station page then offers to
+calibrate again, priced from those runs, or asks for a higher `replay_check`
+ceiling. It reads "Calibrated the station" only when the calibration left a
+reading.
 
 ## Reference replays
 

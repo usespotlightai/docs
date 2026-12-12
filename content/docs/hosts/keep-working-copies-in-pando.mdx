@@ -81,9 +81,22 @@ store.
 
 ## Start from a base
 
-To start each new working copy from prepared files, such as repositories
-already cloned, make a checkpoint of them in the store and name it as the
-pool's base:
+A base is a checkpoint in the store that holds a line's repositories, cloned
+and set up. Each new working copy then starts from it, and the first archive
+of a task stores only what its run changed.
+
+On a host machine of the pool or trust, build the base for a line:
+
+```bash
+spotlight host base base-v1 --line acme/delivery
+```
+
+The command uses the host's settings, so it needs no login. A host of the same
+pool or trust builds the base. It brings its mirrors of the line's
+repositories up to date, clones the repositories from them, runs each
+repository's setup, and makes a checkpoint named `base-v1`.
+The command waits for the build, up to 2 hours and 30 minutes, then prints
+the line to set. Set it in `working_copies` of the pool or trust:
 
 ```hcl
 working_copies = {
@@ -92,5 +105,27 @@ working_copies = {
 }
 ```
 
+The line must keep its working copies in the store of the pool or trust,
+and have repositories. If a setup fails, the build fails and makes no checkpoint. See
+[spotlight host base](/docs/reference/cli/spotlight-command#spotlight-host-base)
+for each refusal and message.
+
 A sandbox opens from the checkpoint of its task's last archive when the store
 holds it, else from the base. Without a base, it opens an empty volume.
+
+### Refresh a base
+
+The store does not change a checkpoint it holds, so each base needs a new
+name. Build the new base from the old one:
+
+```bash
+spotlight host base base-v2 --line acme/delivery --from base-v1
+```
+
+A refresh moves each checkout to the latest commit of its default branch. It
+removes local changes and untracked files, but keeps ignored build output
+such as `node_modules`. Then it runs each setup again.
+
+Then set `base = "base-v2"` in `working_copies` and apply. New working copies
+start from `base-v2`. A task whose last archive is in the store keeps opening
+from that archive.

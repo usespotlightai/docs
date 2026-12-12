@@ -29,6 +29,7 @@ spotlight host serve
 spotlight host init
 spotlight host config
 spotlight host status
+spotlight host base <name> --line <team/line> [--from <base>] [--wait <duration>]
 spotlight host reload
 spotlight host start
 spotlight host stop
@@ -543,6 +544,105 @@ A check's `status` is `passed`, `warning` or `failed`, and a failed check has a
 | --- | --- |
 | `0` | No check failed. |
 | `1` | A check failed. |
+
+## spotlight host base
+
+```text
+spotlight host base <name> --line <team/line> [--from <base>] [--wait <duration>]
+```
+
+Builds a base for the working copies of the pool or trust: a checkpoint in the
+store that holds the line's repositories, cloned and set up. A pool or trust
+whose [working copies are in a store](/docs/hosts/keep-working-copies-in-pando#start-from-a-base)
+starts its working copies from the base that `working_copies.base` names. The
+command reads the [host settings](/docs/reference/hosts/host-configuration)
+and sends the order with the host's credential, so it needs no login.
+
+| Argument | Default | Description |
+| --- | --- | --- |
+| `<name>` | | The name of the checkpoint to make. |
+| `--line <team/line>` | | The line whose repositories and setup the base holds. Required. |
+| `--from <base>` | an empty working copy | A checkpoint in the store to build on. |
+| `--wait <duration>` | `2h30m` | How long the command waits for the build, as a Go duration such as `30m`. |
+
+Spotlight queues the build. A host of the same pool or trust takes it and:
+
+1. Opens a working copy from `--from`, or an empty one.
+2. Brings the host's mirrors of the line's repositories up to date. It clones
+   each repository from its mirror, or with `--from` moves the checkout to the
+   latest commit of its default branch. Ignored build output such as
+   `node_modules` stays. Then it runs each repository's setup through egress.
+3. Makes a checkpoint of the working copy named `<name>`.
+4. Closes the working copy.
+
+The build must finish within 1h55m of the claim. This is one deadline for all
+the steps. If a setup fails, the build fails.
+
+A name is 1 to 128 letters, digits, dots, dashes or underscores, and starts
+with a letter or digit. Names that start with `spotlight-` name archives. The
+[Pando hook](/docs/hosts/keep-working-copies-in-pando#install-the-hook)
+refuses a name that the store already holds.
+
+### Example
+
+```bash
+spotlight host base base-v2 --line acme/delivery --from base-v1
+```
+
+### Output
+
+```text
+Ordered base base-v2 of acme/delivery from base base-v1. A host of this pool or trust builds it. This waits up to 2h30m.
+  Open      1.2s
+  Warm      12m3s
+  Snapshot  4m1s
+  Close     2s
+Built base base-v2. To start the working copies of the pool or trust from it, set in Terraform:
+  base = "base-v2"
+```
+
+Without `--from`, the first line says `from an empty working copy`. Each step
+line shows how long the step took. A step that did not run has no line.
+
+| Message | When |
+| --- | --- |
+| `Could not read the build, so it tries again: <error>` | Spotlight did not answer a read of the build. The command keeps waiting. |
+| `spotlight host: base <name> was not built. <error>` | The build failed. The steps that ran are printed first. |
+| `spotlight host: base <name> did not finish within <wait>` | The build did not end within `--wait`. |
+| `spotlight host: Spotlight at <address> does not accept this host's credential. Check it with: spotlight host status` | Spotlight refused the host's credential. |
+| `spotlight host: <reason>` | Spotlight refused the order. |
+| `spotlight host: usage: spotlight host base …` | No `<name>`, more than one, no `--line`, or a `--wait` that is not more than zero. |
+
+A build fails when:
+
+- No host of the pool or trust takes it within 15 minutes. The error names the
+  labels and the image that the build needs.
+- The host lost the sandbox before it reported the build.
+- The build did not finish within 1h55m of its claim.
+- No host reported the build within 2 hours of taking it.
+- The host stopped while it built the base.
+- The host could not bring a mirror up to date.
+- The setup of a repository failed. The error ends with the runner's last
+  error, such as the setup command that failed.
+- The store holds no checkpoint named as `--from`.
+
+Spotlight refuses the order when:
+
+- The pool or trust keeps no working copies in a store.
+- The line keeps its working copies in another store than the pool or trust.
+- The line has no repositories.
+- `<name>` or `--from` is not a valid name, or `<name>` starts with `spotlight-`.
+- `--from` is the same as `<name>`: a base cannot start from itself.
+- A base of that name was built in the same store within the last day: `A base named <name> was built in store <store> in the last 24 hours. Choose another name.` After that day, Spotlight takes the order, and the store refuses a name that it already holds when the host makes the snapshot.
+- A build of the same name is running: `A build of base <name> is already running. Wait for it, or choose another name.`
+- The workspace has no such line: `The workspace has no line <team/line>.`
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The base is built. |
+| `1` | Spotlight refused the order, the build failed, or it did not finish within `--wait`. |
 
 ## spotlight host reload
 
