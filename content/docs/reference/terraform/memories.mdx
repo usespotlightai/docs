@@ -1,0 +1,232 @@
+---
+type: reference
+icon: BookText
+title: spotlight_memories
+description: The fields of a memory set, the memory file format, memory keys, the folder rule that lets Spotlight open memory pull requests, and the messages a plan can show.
+---
+
+The `spotlight_memories` resource, and the memory set resource of the API: the
+[memories](/docs/reference/glossary#memory) of one scope of a team, each a
+markdown file. The scope is the whole team, one line, or one station of a line.
+A team has at most one memory set for each scope.
+
+| Kind | Endpoint | Terraform | Address |
+| --- | --- | --- | --- |
+| `memory-set` | `/api/v1/resources/teams/{teamId}/memory-sets` | `spotlight_memories` | `<team key>`, `<team key>/<line key>` or `<team key>/<line key>/<station key>` |
+
+See [Resource API](/docs/reference/api/resource-api) for the operations, headers
+and errors every kind shares.
+
+## Example
+
+The Terraform root is at the top of `acme/platform`, and each scope's memories
+are in a folder under `memory/core`:
+
+```text
+memory/core/
+  ask-before-schema-changes.md
+  delivery/implementation/
+    inbox-reader-joins.md
+```
+
+```hcl
+locals {
+  memory = "${path.module}/memory/core"
+}
+
+resource "spotlight_memories" "core" {
+  team_id = spotlight_team.core.id
+  source = {
+    repository = "acme/platform"
+    path       = "memory/core"
+  }
+  files = {
+    for f in fileset(local.memory, "*.md") :
+    trimsuffix(f, ".md") => file("${local.memory}/${f}")
+  }
+}
+
+resource "spotlight_memories" "core_delivery_implementation" {
+  team_id = spotlight_team.core.id
+  line    = spotlight_line.core_delivery.key
+  station = "implementation"
+  source = {
+    repository = "acme/platform"
+    path       = "memory/core/delivery/implementation"
+  }
+  files = {
+    for f in fileset("${local.memory}/delivery/implementation", "*.md") :
+    trimsuffix(f, ".md") => file("${local.memory}/delivery/implementation/${f}")
+  }
+}
+```
+
+`memory/core/delivery/implementation/inbox-reader-joins.md`:
+
+```text
+---
+repository: acme/api
+paths:
+  - src/inbox/reader
+---
+Do not add an ORM relation between run and task for the inbox reader.
+It doubled the query plan. Join in the reader with an explicit left join.
+```
+
+Its key is `delivery/implementation/inbox-reader-joins`. A new file in either
+folder becomes a memory at the next apply, with no change to the HCL.
+
+## Fields
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `team_id` | string | required | The team. |
+| `line` | string | none | The key of a line of the team. The memories apply to that line only. Without it, they apply to the whole team. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `station` | string | none | The key of a station of `line`. The memories apply to that station only. Needs `line`. Immutable, like `line`. |
+| `source` | object | none | The folder of a GitHub repository that holds the files. Spotlight opens memory pull requests into it, and the Memory page links to its files. See [source fields](#source-fields). |
+| `files` | map of name to string | required | Each memory's file by its name, without `.md`. A name is 1 to 100 lowercase letters, digits, dashes and underscores, and starts with a letter or digit. See [Memory files](#memory-files). |
+
+In Terraform, `source` is an object attribute, `source = { repository, path }`.
+In the API, `line`, `station` and `source` are `null` when not set.
+
+A read also returns these fields, beside the
+[common fields](/docs/reference/api/resource-api#common-fields) `id`, `version`
+and `address`.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `warnings` | array of objects | read-only | What Spotlight warns about at the last read, each `{ path, message }`, as when the files do not match `source`, or `line` or `station` no longer exists. |
+| `writable` | boolean | read-only | Whether Spotlight may open memory pull requests into `source`. `false` when there is no `source`, or when the files did not match the folder at the last apply. See [Folder rule](#folder-rule). |
+
+A line or station is looked up by key when the set is created or updated. Each
+must exist then. The [check](#check) during a plan reports an unknown line or
+station as a warning, so a new line and its memory set can be added in one
+apply. When that line or station is deleted later, the set stays,
+its memories apply nowhere, and a read warns
+`the line <key> no longer exists, so these memories apply nowhere`, or the same
+for the station.
+
+## Source fields
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `repository` | string | required | The GitHub repository, `owner/name`. Spotlight's GitHub App must be installed on it to open pull requests. |
+| `path` | string | required | The folder, from the repository's root, with forward slashes, as in `memory/core/delivery`. No leading or trailing slash. 1 to 1,024 characters, with no empty, `.` or `..` part. |
+
+## Memory files
+
+A memory file is markdown. It may open with YAML frontmatter between two `---`
+lines. The rest of the file is the memory.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `repository` | string | none | The repository the memory is about, `owner/name`. |
+| `paths` | array of strings | `[]` | Files or folders of `repository` the memory is about. Needs `repository`. At most 20, each at most 500 characters. |
+
+- The frontmatter may hold no other key.
+- The memory, after the frontmatter, is 1 to 1,000 characters once leading and
+  trailing white space is removed.
+- Spotlight keeps each file byte for byte as it was applied.
+
+A memory with `repository` applies only to runs that check out that
+repository. A memory with `paths` applies there, and the agent is shown it when
+it uses one of those paths. See [Briefing](/docs/reference/hosts/sandbox#briefing).
+
+## Memory keys
+
+A memory is named by its key: its line and station keys, when its set has
+them, then its file name.
+
+| Scope | Key | Example |
+| --- | --- | --- |
+| Team | `<name>` | `ask-before-schema-changes` |
+| Line | `<line key>/<name>` | `delivery/uploads-retry` |
+| Station | `<line key>/<station key>/<name>` | `delivery/implementation/inbox-reader-joins` |
+
+The key does not depend on where the folder is. A file moved to the folder of
+another scope is a new memory with a new key, and its use counts start again.
+
+## Revisions
+
+Each apply that adds or changes a file starts a new revision of that memory. A
+file that an apply leaves byte for byte the same keeps its revision. A file
+that an apply removes stops standing then. Spotlight keeps every revision with
+the times it stood, so a [replay](/docs/reference/app/replays#replay-runs)
+reads the memories as they were when the run it replays was briefed. The
+[use counts](/docs/reference/app/web-app#team-pages) of a memory count its
+current revision.
+
+## Folder rule
+
+Spotlight writes into `source` only when the folder matches `files`. On each
+create and update, Spotlight reads the folder at the head of the repository's
+default branch, through its GitHub App. The `.md` files directly in the folder,
+named without `.md`, must equal `files`, name for name and byte for byte.
+Subfolders are not read.
+
+When they match, `writable` is `true`. When they differ, or the folder cannot
+be read, `writable` is `false`, and the plan and the read show a warning at
+`source`:
+
+```text
+files do not match <repository>/<path>, so Spotlight cannot add memories here
+```
+
+The warning does not fail the plan, and the memories still stand. Spotlight
+opens no memory pull request into this scope, and the proposals a person
+remembers wait in the inbox to be copied. See [Proposed memories](/docs/reference/app/tasks-runs-and-the-inbox#proposed-memories).
+
+Spotlight writes only `<name>.md` files inside `source.path`. It never writes a
+`.tf` file.
+
+## Check
+
+```text
+POST /api/v1/resources/teams/{teamId}/memory-sets/check
+```
+
+Takes the same body as a create, and returns `{ problems, warnings }`, each a
+list of `{ path, message, severity }`, without writing anything. The provider
+calls it during `terraform plan` when every value is known, so a bad file
+fails the plan.
+
+## Messages
+
+Each message is a problem at the path beside it, and fails the request with
+`422`, unless it says it is a warning. `names no line of the team` and
+`names no station of the line` fail a create or update, and are warnings in a
+check.
+
+| Message | Path |
+| --- | --- |
+| `is the key of a line of the team, as in delivery` | `line` |
+| `names no line of the team; <line> is not one` | `line` |
+| `is the key of a station of the line, as in implementation` | `station` |
+| `needs the line it is on, in line` | `station` |
+| `names no station of the line <line>; <station> is not one` | `station` |
+| `must be a GitHub repository as owner/name, not <repository>` | `source.repository` |
+| `must be 1 to 1,024 characters` | `source.path` |
+| `must be a folder from the repository root with forward slashes and no slash at the end, as in memory/core/delivery` | `source.path` |
+| `must not contain empty, . or .. parts` | `source.path` |
+| `is named by up to 100 lowercase letters, digits, dashes and underscores, starting with a letter or digit, without .md` | `files.<name>` |
+| `starts with frontmatter that is not YAML between --- lines` | `files.<name>` |
+| `has frontmatter that maps repository and paths` | `files.<name>` |
+| `has only repository and paths in its frontmatter, not <keys>` | `files.<name>` |
+| `says what to remember in 1 to 1,000 characters after its frontmatter` | `files.<name>` |
+| `names its repository as owner/name, not <repository>` | `files.<name>` |
+| `names the repository its paths are in` | `files.<name>.paths` |
+| `is about at most 20 paths` | `files.<name>.paths` |
+| `lists the paths it is about as strings` | `files.<name>.paths` |
+| `files do not match <repository>/<path>, so Spotlight cannot add memories here` (warning) | `source` |
+| `the line <key> no longer exists, so these memories apply nowhere` (warning) | `line` |
+| `the station <key> no longer exists, so these memories apply nowhere` (warning) | `station` |
+
+A second set for a scope that already has one is refused with `409`:
+`The team already has a memory set for <scope>. Please import it instead.`, where `<scope>` is `the team`, `<line>` or `<line>/<station>`
+
+## Delete
+
+Deleting a set stops every one of its memories from standing. Their revisions
+and use counts are kept.
+
+See [Keep a team's memories in a repository](/docs/configuration/keep-a-teams-memories-in-a-repository).

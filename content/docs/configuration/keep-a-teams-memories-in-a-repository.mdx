@@ -1,0 +1,139 @@
+---
+type: how-to
+icon: SquarePen
+title: Keep a team's memories in a repository
+description: Put a team's memories in folders of markdown files, apply them with spotlight_memories, and let Spotlight open a pull request for each memory its agents propose and a person remembers.
+---
+
+A team's [memories](/docs/reference/glossary#memory) are markdown files in the
+repository that holds its Terraform. You need:
+
+- The team's Terraform in a GitHub repository, applied from its default branch.
+  See [Manage Spotlight with Terraform](/docs/configuration/manage-spotlight-with-terraform).
+- Spotlight's GitHub App installed on that repository, with write access to
+  contents and pull requests, so that Spotlight can open memory pull requests.
+- The `configure` permission, or a workspace token with it.
+
+The examples use the repository `acme/platform`, with the Terraform root at its
+top, and the team `core`.
+
+## Add a folder for each scope
+
+<Steps>
+<Step>
+
+Choose where the memories apply. Each scope is one folder and one
+`spotlight_memories` resource: the whole team, a line, or one station of a
+line. Start with the team, and add a line or station when its memories apply
+nowhere else.
+
+</Step>
+<Step>
+
+Create the folder, and write each memory as a file in it, such as
+`memory/core/ask-before-schema-changes.md`:
+
+```text
+Ask a person before a change to the database schema.
+```
+
+A memory about part of a repository names it in frontmatter:
+
+```text
+---
+repository: acme/api
+paths:
+  - src/uploads
+---
+Uploads retry in the request, not from a queue.
+```
+
+[Memory files](/docs/reference/terraform/memories#memory-files) gives the
+rules.
+
+</Step>
+<Step>
+
+Add the resource. Read `files` from the same folder that `source` names, so
+that Spotlight can write there:
+
+```hcl
+resource "spotlight_memories" "core" {
+  team_id = spotlight_team.core.id
+  source = {
+    repository = "acme/platform"
+    path       = "memory/core"
+  }
+  files = {
+    for f in fileset("${path.module}/memory/core", "*.md") :
+    trimsuffix(f, ".md") => file("${path.module}/memory/core/${f}")
+  }
+}
+```
+
+For a line, add `line = spotlight_line.core_delivery.key`. For a station, add
+`station = "<station key>"` as well, and give each scope its own folder.
+
+</Step>
+<Step>
+
+Run `terraform plan`. A bad file fails the plan at `files.<name>`. If the plan
+warns `files do not match acme/platform/memory/core, so Spotlight cannot add
+memories here`, `files` does not hold exactly the `.md` files of that folder;
+see [Folder rule](/docs/reference/terraform/memories#folder-rule).
+
+</Step>
+<Step>
+
+Merge and apply. The next runs that the memories apply to are briefed with
+them, and find every one at `.spotlight/memory/<key>.md` in their working copy.
+
+</Step>
+</Steps>
+
+## Review what the agents propose
+
+An agent proposes a memory with `spotlight remember`, and proposes to forget
+one with `spotlight forget`. The task's inbox shows each proposal. See
+[Review the memories a run proposed](/docs/inbox/answer-the-inbox#review-the-memories-a-run-proposed).
+
+- To keep a memory, select **Remember** on it in the inbox, or **Forget** for a
+  proposal to forget. Spotlight writes only the memories a person remembered
+  into one pull request for the task, on the branch `spotlight/memory-<id>`,
+  where `<id>` is the first 8 characters of the task's id. A new memory goes
+  into the folder of the most specific scope that applies and that Spotlight
+  may write to.
+- Merge the pull request, then apply. You can edit the file on the branch
+  first. Once you push to the branch, Spotlight stops changing the pull
+  request, and you remove a memory from it by hand.
+- To let one memory go, select **Dismiss** on it in the inbox. Spotlight
+  never writes it, or takes its file out of the pull request, and closes the
+  pull request when nothing is left in it.
+- To let them all go, close the pull request.
+
+A memory stands from the apply after the merge. A run that starts before that
+apply does not get it.
+
+## Add, change or forget a memory yourself
+
+Change the files on a branch, as with any Terraform change, and apply once it
+merges. The **Add on GitHub** and **Edit on GitHub** links on the team's Memory
+page open GitHub at the right folder or file.
+
+- To add a memory, add a file.
+- To change one, edit its file. Its key stays the same.
+- To forget one, delete its file. Say why in the commit message.
+
+## Copy a memory Spotlight cannot write
+
+When no scope that a proposal applies to has a folder Spotlight may write to,
+the proposal waits in the inbox. Select **Copy** to copy the file text, and
+add it to the right folder yourself. When the scope has no
+`spotlight_memories` resource yet, select **Copy as HCL** for a resource to
+start from.
+
+## Related
+
+- [`spotlight_memories`](/docs/reference/terraform/memories)
+- [Agent commands](/docs/reference/cli/agent-commands#spotlight-recall)
+- [Proposed memories](/docs/reference/app/tasks-runs-and-the-inbox#proposed-memories)
