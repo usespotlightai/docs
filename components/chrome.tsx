@@ -12,7 +12,7 @@ import { useTheme } from 'next-themes';
 import { Fragment, type ComponentProps, useEffect, useState } from 'react';
 import { SpotlightMark } from './logo';
 
-export const APP_URL = 'https://app.usespotlight.ai';
+export const APP_URL = 'https://app.usespotlight.tech';
 
 export function SearchButton(props: ComponentProps<'button'>) {
   const { setOpenSearch } = useSearchContext();
