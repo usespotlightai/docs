@@ -1,0 +1,76 @@
+---
+type: reference
+icon: BookText
+title: spotlight_team_judge
+description: The harness, profile, model and effort that judge a team's replays, calibrations and searches. Spotlight has no default.
+---
+
+The `spotlight_team_judge` resource, and the API's `team-judge` kind: the one
+judge every judging session of a team runs on. It judges replays,
+calibrations, searches, canaries and checks, whatever harness the judged run
+used. Provider v0.1.0-rc.16 or later.
+
+| Kind | Endpoint | Terraform | Address |
+| --- | --- | --- | --- |
+| `team-judge` | `/api/v1/resources/teams/{teamId}/team-judges` | `spotlight_team_judge` | `<team key>` |
+
+See [Resource API](/docs/reference/api/resource-api) for the operations, headers
+and errors every kind shares.
+
+## Example
+
+```hcl
+resource "spotlight_harness_profile" "core_judge" {
+  team_id = spotlight_team.core.id
+  key     = "judge"
+}
+
+resource "spotlight_team_judge" "core" {
+  team_id = spotlight_team.core.id
+  harness = "claude-code"
+  profile = spotlight_harness_profile.core_judge.key
+  model   = "claude-opus-5-5"
+  effort  = "medium"
+}
+```
+
+The `judge` profile is empty on purpose: a judge runs no tools.
+
+## Fields
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `harness` | string | required | The harness that judges, as in `claude-code`. A runner must be able to start it. |
+| `profile` | string | required | The key of a harness profile of the same team. |
+| `model` | string | required | A model id, such as `claude-opus-5-5`. An alias such as `opus` is refused. |
+| `effort` | string | required | `low`, `medium`, `high`, `xhigh` or `max`. |
+| `teamId` | string | required | The team. One judge per team. In Terraform, `team_id`; changing it replaces the judge. |
+
+## Rules
+
+- Spotlight has no default judge. Without one, the team's judging is held.
+- While judging is held, calibrations, searches, canaries and checks don't start.
+- A judge session gets no MCP servers, secrets or sandbox env from its profile.
+- A profile with native settings that start tools, MCP servers or hooks is refused.
+- A profile that passes the harness sign-in only as sandbox env is refused. Store it as a workspace secret.
+- The profile can't be deleted while the judge names it.
+- Changing the judge makes the team's readings stale, so each station calibrates again.
+- Setting the judge releases held judging at once.
+
+## Messages
+
+| Where | Message | Meaning |
+| --- | --- | --- |
+| Station page | `Judged by <model> (<effort>) on profile <profile>.` | The team's judge. |
+| Station page | `Set the team's judge in Terraform.` | The team has no judge. |
+| Station page | `Spotlight can't run this judge, so change its harness or profile in Terraform.` | Runners refused the judge. Spotlight tries it again after a day. |
+| Apply | `The team has no harness profile <key>.` | `profile` names no profile of the team. |
+| Apply | `A judge runs no tools, so take <keys> out of the profile's <harness> native settings.` | The profile starts tools. |
+| Apply | `A judge gets no sandbox env, so store <variable> as a workspace secret of that name.` | The sign-in reaches the harness only as sandbox env. |
+| Apply | `Name a model id, such as claude-opus-5-5, not the alias <model>.` | `model` is an alias. |
+
+## In Terraform
+
+- The [workspace export](/docs/reference/api/resource-api#export) writes the judge into `team-<team>.tf`.
+- Its import id is `<workspace id>/<team key>`.
+- See [Calibration](/docs/reference/app/replays#calibration) for what judging costs.

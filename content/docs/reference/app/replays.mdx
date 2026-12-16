@@ -402,6 +402,11 @@ changes while it is queued or running, Spotlight stops it.
 
 ### Calibration
 
+Calibration checks that the judge's scores match what the team decided.
+Spotlight runs it before it trusts the judge on a station. The team's
+[judge](/docs/reference/terraform/team-judge) does the judging. Without a team
+judge, calibrations wait.
+
 A calibration is a replay of the live config over the whole set that also
 measures the set's noise, whether the judge gives the same verdict twice, and flaky checks.
 The first search on a set calibrates it in its replay of the live config, when
@@ -442,9 +447,32 @@ config's own live runs replace that price when they ended after the replay
 started and cost more. After 10 priced runs, a calibration a person started
 stops as `mispriced` when its runs cost more than 1.5 times the plan's price
 and the ceiling no longer pays for a reading. The station page then offers to
-calibrate again, priced from those runs, or asks for a higher `replay_check`
-ceiling. It reads "Calibrated the station" only when the calibration left a
-reading.
+calibrate again, priced from those runs. It reads "Calibrated the station"
+only when the calibration left a reading.
+
+#### What a calibration costs
+
+A sized calibration ceiling covers the whole plan: every task it replays, and
+all its judging. Judging is the main cost. On `claude-opus-5-5` at `medium`, it
+is about $50 per station. The line's search month pays for a calibration's
+judging, so it counts against
+[`monthly_ceiling`](/docs/reference/terraform/line#search-fields). A line's
+sized month may be too small for a first calibration plus a search.
+
+#### A paused calibration
+
+A calibration that runs out of budget pauses. It keeps its judged runs, and
+resumes once its budget allows. A start resumes it too. A change to the
+station's config or the team judge ends it.
+
+| Message | Resumes when |
+| --- | --- |
+| `Paused: set the line’s monthly_ceiling to $X, or wait until the month renews on <date>.` | The line's search month has room. `set` reads `raise` when the line already writes a `monthly_ceiling`. |
+| `Paused: raise its ceiling to $X.` | The line's `replay_check` ceiling is raised. |
+| `Paused: its runs aren’t priced yet.` | A run of the live config is priced. |
+
+A pause offers **Propose $X**, which opens a config pull request with the new
+ceiling.
 
 ## Reference replays
 
@@ -538,8 +566,9 @@ the run's task is deleted, the replay set no longer keeps it. See
 
 A replay's spend is the cost of its runs, every repeat included, and of
 generating their change stacks, counted in the ceiling's currency. A generation
-attempt that failed counts what it was billed. Judging costs nothing against
-the ceiling: the judge's model calls are not counted. A run's spend is what its
+attempt that failed counts what it was billed. A replay outside a search keeps
+part of its ceiling for judging its runs. In a search, the search's ceiling
+pays for judging. A run's spend is what its
 harness cost and what its metered tool calls cost, each in its currency. A
 known cost always counts, also when another part of the run has no price. Each
 call whose cost was never reported counts at a fixed amount against the
