@@ -32,15 +32,21 @@ searches each of its work stations with the defaults. The judge scores every
 replay against the change people accepted for its task, so a station needs no
 setup to be scored. A station's `check` and its
 [judge's claims](/docs/improvement/add-claims-to-a-stations-judge) add to
-that score. Two things decide whether a search can give a result:
+that score. Three things decide whether a search can give a result:
 
+- The team has a [`spotlight_team_judge`](/docs/reference/terraform/team-judge).
+  Spotlight has no default judge. Without one, judging is held, and
+  calibrations and searches wait.
 - The line has a [`source`](/docs/reference/terraform/line#source-fields)
   block, which names the repository and file of its Terraform. Spotlight opens
   its pull requests there.
 - The line's [`search` block](/docs/reference/terraform/line#search-fields)
   sets what one search may spend, its `ceiling`, and what all the line's
   searches may spend in one calendar month, its `monthly_ceiling`. A station's
-  own `search` block changes the policy for that station.
+  own `search` block changes the policy for that station. The month also pays
+  for calibration judging, about $50 per station on `claude-opus-5-5` at
+  `medium`. Set `monthly_ceiling` to at least 150 plus 75 for each work
+  station, so a first calibration and one search fit.
 
 With `enabled = false` on the line or on a station, Spotlight does not search
 it, and a search of it that runs stops when the change is applied. The
@@ -130,7 +136,8 @@ the set 3 times, which shows how far success moves by chance, and judges and
 checks each change a second time. It then replays the live config with each
 run's answer, which shows how much room the set leaves to improve. The
 [health](/docs/reference/app/replays#health) found this way decides whether
-the next search starts. See
+the next search starts. A calibration that runs out of budget pauses, and
+resumes once the budget allows. See
 [Calibration](/docs/reference/app/replays#calibration).
 
 ## When Spotlight skips a search

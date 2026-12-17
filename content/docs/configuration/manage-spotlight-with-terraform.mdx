@@ -53,7 +53,7 @@ It writes:
 | `workspace.tf` | The workspace and its OIDC trusts |
 | `secrets.tf` | The secrets; left out when there are none |
 | `runners.tf` | Runner trusts, egresses, runner pools and the workspace's runners; left out when there are none |
-| `team-<team>.tf` | One file for each team |
+| `team-<team>.tf` | One file for each team, with its [judge](/docs/reference/terraform/team-judge) once set |
 | `line-<team>-<line>.tf` | One file for each line |
 | `integration-<team>-<integration>.tf` | One file for each integration |
 | `skills-<team>.tf`, `memories-<team>.tf`, `hooks-<team>.tf`, `profiles-<team>.tf` | A team's skills, memory sets, hooks and harness profiles; left out when the team has none |
@@ -145,6 +145,40 @@ download it again and repeat.
 
 After the apply you can delete the `import` blocks, or leave them; Terraform
 ignores an `import` block for a resource already in its state.
+
+## Set the team's judge
+
+Spotlight has no default judge. Until a team sets one, its judging is held,
+and calibrations and searches wait. If the export has no
+`spotlight_team_judge` for a team, add one:
+
+```hcl
+resource "spotlight_harness_profile" "core_judge" {
+  team_id = spotlight_team.core.id
+  key     = "judge"
+}
+
+resource "spotlight_team_judge" "core" {
+  team_id = spotlight_team.core.id
+  harness = "claude-code"
+  profile = spotlight_harness_profile.core_judge.key
+  model   = "claude-opus-5-5"
+  effort  = "medium"
+}
+```
+
+The profile stays empty: a judge runs no MCP servers, secrets or tool
+settings. Judging costs about $50 per station to calibrate on this judge, paid
+from each line's `search` `monthly_ceiling`. Give each line at
+least 150 plus 75 for each work station:
+
+```hcl
+search {
+  monthly_ceiling = 225
+}
+```
+
+See [spotlight_team_judge](/docs/reference/terraform/team-judge).
 
 ## Make changes
 
