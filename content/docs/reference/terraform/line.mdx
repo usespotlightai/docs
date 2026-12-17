@@ -117,7 +117,6 @@ resource "spotlight_line" "core_delivery" {
 
   replay_check {
     max_regressions = 0
-    ceiling         = 10
     currency        = "USD"
     min_gain        = 0.05
   }
@@ -125,7 +124,6 @@ resource "spotlight_line" "core_delivery" {
   search {
     monthly_ceiling = 225
     currency        = "USD"
-    ceiling         = 10
     period          = "7d"
     on_alert        = true
     cooldown        = "3d"
@@ -188,11 +186,10 @@ The same line as a request body:
     { "happening": "github.checks.failed", "from": "implementation", "to": "implementation" }
   ],
   "maintenance": { "station": "implementation", "maxOpen": 2, "file": "ask" },
-  "replayCheck": { "maxRegressions": 0, "ceiling": 10, "currency": "USD" },
+  "replayCheck": { "maxRegressions": 0, "currency": "USD" },
   "search": {
-    "monthlyCeiling": 100,
+    "monthlyCeiling": 225,
     "currency": "USD",
-    "ceiling": 10,
     "period": "7d",
     "onAlert": true,
     "cooldown": "3d"
@@ -463,7 +460,7 @@ See [Replay checks API](/docs/reference/api/replay-checks).
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `maxRegressions` | number | `0` | How many tasks a planned change may regress on and still pass. A whole number, 0 or more. A [search](/docs/reference/app/searches#regressions-against-the-live-config) of one of the line's work stations also marks a candidate whose regressions on its searched and held-out tasks together are more than this, and Spotlight opens no config pull request for such a candidate. In Terraform, `max_regressions`. |
-| `ceiling` | number | `10` | The most each replay a check starts may spend, above 0 and at most 1,000: the planned change's replay, and the baseline replay when the station's replay set has none for the live config, scaled to the baseline's repeats. See [Ceiling](/docs/reference/api/replay-checks#ceiling). |
+| `ceiling` | number | sized | The most each replay a check starts may spend, above 0 and at most 1,000: the planned change's replay, and the baseline replay when the station's replay set has none for the live config, scaled to the baseline's repeats. Left out, Spotlight sizes each check and calibration to its plan. A small written one refuses calibrations. See [Ceiling](/docs/reference/api/replay-checks#ceiling). |
 | `currency` | string | `USD` | The three-letter currency `ceiling` is counted in. Stored in upper case. |
 | `minGain` | number | `0.05` | The smallest gain in success rate that counts as more than noise, as a share above 0 and at most 1. A gain over the baseline or the live config reads better only when its whole 95% interval is above 0 and it is at least this, and worse in the same way for a loss. It is read by the replays, searches and checks of the line's work stations; a line without `replay_check` reads them against `0.05`. A candidate of a search must do better than the live config on the held-out tasks by this before Spotlight opens a config pull request for it. It does not decide whether a check passes. See [Gains](/docs/reference/app/replays#gains). In Terraform, `min_gain`. |
 
@@ -485,7 +482,7 @@ did better than the live config. See
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enabled` | boolean | `true` | Whether Spotlight searches the line's work stations on its own. Applying `false` stops every running search of the line's stations that does not turn it back on in its own `search`. |
-| `monthlyCeiling` | number | sized | The most the line's searches, and its calibrations' judging, may spend in one calendar month (UTC), in `currency`. Above 0. Left out, Spotlight sizes it to a fifth of what the line's runs cost over the last 30 days, from 150 to 1,000. That may be too small for a first calibration plus a search; write 150 plus 75 for each judged station. In Terraform, `monthly_ceiling`. |
+| `monthlyCeiling` | number | sized | The most the line's searches, and its calibrations' judging, may spend in one calendar month (UTC), in `currency`. Above 0. Left out, Spotlight sizes it to a fifth of what the line's runs cost over the last 30 days, from 150 to 1,000. That may be too small for a first calibration plus a search; write 150 plus 75 for each work station. In Terraform, `monthly_ceiling`. |
 | `currency` | string | `USD` | The three-letter currency of `monthlyCeiling`, `ceiling` and a station's `ceiling`. Stored in upper case. |
 | `ceiling` | number | sized | The most one search may spend, in `currency`. Above 0, at most 1,000 and at most `monthlyCeiling`. Left out, Spotlight sizes each search to its plan, and a read returns `null`. |
 | `period` | string | `7d` | The longest time between two searches of a station. A duration from `1h` to `365d`. |
