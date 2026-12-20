@@ -78,6 +78,8 @@ signing, with `provision.secret` as the secret.
 | Timeout | 10 seconds. |
 | Redirects | Not followed. |
 | Accepted | Any `2xx` response. |
+| Full | `429`: the pool has no room now. Spotlight calls the pool again after its `Retry-After`, in seconds or as an HTTP date, kept between 1 second and 10 minutes. Without one, it waits 5 seconds, doubling with each `429` in a row up to a minute. Meanwhile the work goes to another pool that fits, or waits. A `429` is no failure and uses no attempt. |
+| Declined | `422` with the body `{"type": "work.declined", "reason": "<text>"}`: the pool will not take this work. It fails as `declined`. Any other `422` is an `http-error`. |
 | Hosts | Hosts that the deployment allows, at addresses that Spotlight calls. See [Calls out of Spotlight](/docs/reference/self-hosted-settings#calls-out-of-spotlight). |
 
 ## Egress
@@ -101,7 +103,8 @@ the last pool fails, the work's provisioning fails:
 | Code | Cause | Retried |
 | --- | --- | --- |
 | `unreachable` | The call could not be made. | yes |
-| `http-error` | The response was not `2xx`. | yes |
+| `http-error` | The response was not `2xx`, `429`, or a decline. | yes |
+| `declined` | The pool declined the work. The detail is its reason, up to 500 characters. | no |
 | `expired` | The pool accepted the work, but no runner claimed it by `claimBy`. | yes |
 | `not-allowed` | The URL's host is not allowed: `This deployment’s outbound allow-list doesn’t include <host>.`, or `This workspace’s outbound allow-list doesn’t include <host>.` for the workspace's [list](/docs/reference/self-hosted-settings#workspace-lists). The host is at a [blocked address](/docs/reference/self-hosted-settings#blocked-addresses): `<host>: The address is ...` or `<host>: The host resolves to <address>, ...`, with the reason the [blocked-address messages](/docs/reference/errors-and-messages#tool-calls-and-integration-requests) give. The URL is not `https` where `https` is required. The egress URL is not `https` where `https` is required: `Egress URL must be https. Runners send their proxy credential to it.` | no |
 | `unusable` | The pool's provision secret cannot be opened. The pool names the platform egress and the deployment has none, or names an egress that does not exist in its workspace. The work needs egress, and the pool no longer names one: `The pool names no egress now. A run whose secrets egress injects, or that uses the Spotlight API, needs one.` | no |

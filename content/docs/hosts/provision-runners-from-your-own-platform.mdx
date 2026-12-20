@@ -181,6 +181,15 @@ status as a failure. It then offers the work to the next push pool that fits,
 or, after `http-error`, `unreachable` or `expired`, tries again later, up to 5
 attempts in all. The other causes below fail the run at once.
 
+When your platform has no room, answer `429`, with `Retry-After` if you know
+when it will have room. Spotlight sends that pool no more calls until then, and
+the work waits, or goes to another push pool that fits. A `429` uses none of
+the 5 attempts.
+
+To refuse a piece of work for good, answer `422` with the body
+`{"type": "work.declined", "reason": "<why>"}`. The run fails with your reason,
+unless another push pool fits it.
+
 Every call names a new runner, and its id is also the `webhook-id` header. If
 your endpoint receives the same runner id twice, start only one container. A
 name derived from the id, as above, does this on most platforms.
@@ -204,6 +213,7 @@ the cause:
 | `not-allowed` | Spotlight blocked the call to the endpoint's host, or the URL is not `https`. On a self-hosted Spotlight, check that the [outbound allow-list](/docs/reference/self-hosted-settings#allowed-hosts) includes the host. With `Egress URL must be https.`, give the egress an `https` URL. |
 | `expired` | The endpoint accepted, but no runner claimed the work in time. Check that the container started and can reach `spotlightUrl`, or the egress when the call names one. |
 | `unusable` | Spotlight cannot open the pool's provision secret: set the secret again with a new `secret_version`. Or the pool's `provision.egress` names an egress that does not exist: correct it. |
+| `declined: <reason>` | Your endpoint declined the work with that reason. |
 | `harness-missing` | The image does not have the station's harness installed. Install it as in [Install a harness in your runner image](/docs/hosts/install-a-harness-in-your-runner-image). |
 
 ## Related
