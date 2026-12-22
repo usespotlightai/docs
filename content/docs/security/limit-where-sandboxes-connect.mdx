@@ -25,7 +25,6 @@ Collect the hosts your runs need:
   the host sends.
 - `docs.usespotlight.ai`, where agents read how to set up and change Spotlight
   when a task or a chat asks about it.
-- Any private host a run needs, named explicitly (see below).
 
 An entry is an exact host, or `*.example.com` for the subdomains of
 `example.com`, with no scheme, port or path.
@@ -36,7 +35,7 @@ An entry is an exact host, or `*.example.com` for the subdomains of
 Set the list, comma-separated:
 
 ```bash
-spotlight host config set egress-allow=api.anthropic.com,registry.npmjs.org,*.acme.internal
+spotlight host config set egress-allow=api.anthropic.com,registry.npmjs.org,*.acme.com
 ```
 
 The command checks the list before it saves it. On an entry it cannot read, it
@@ -50,9 +49,19 @@ the settings file.
 
 ## Reach a private host
 
-Egress opens a connection to a private address only for a host an entry names,
-exactly or by a `*.` pattern. Add the name the run uses for the private host,
-such as `git.acme.internal`. Loopback and link-local addresses, including the
+Egress opens a connection to a private address only for a host you name, exactly
+or by a `*.` pattern. Name it as the run does:
+
+```bash
+spotlight host config set egress-allow-private=git.acme.internal
+```
+
+This does not limit the other hosts. Without `egress-allow`, a sandbox still
+reaches any public host. Every sandbox on the host can reach the private hosts
+you name, and so can the hooks and integration actions it sends.
+
+An entry of `egress-allow` may name a private host as well. Use
+`egress-allow-private` when the public hosts must stay open. Loopback and link-local addresses, including the
 cloud metadata address, are always blocked;
 [Blocked addresses](/docs/reference/hosts/egress#blocked-addresses) lists the ranges.
 

@@ -193,21 +193,25 @@ network send the request. You need:
   [Store the API key as a secret](#store-the-api-key-as-a-secret). The action
   authenticates only with `auth.secrets`.
 
-On the host, add the API's host to the egress allow-list. Egress connects to a
-private address only for a host that the list names. The command replaces the
-list, so keep the entries it has:
+On the host, name the API's host as a private host. Egress connects to a
+private address only for a host you name. The command replaces the list, so
+keep the entries it has:
 
 ```bash
-spotlight host config set egress-allow=api.anthropic.com,api.acme.internal
+spotlight host config set egress-allow-private=api.acme.internal
 ```
 
 Set `from` on the action, and optionally `timeoutSeconds`, 1 to 60, default
-30:
+30. If some of your hosts cannot reach the API, set `runners` to the
+[labels](/docs/hosts/place-work-on-particular-runners#label-the-pools-and-trusts)
+of the pools that can. Without it, any host of the workspace may send the
+request:
 
 ```hcl
     actions = {
       comment = {
         from           = "network"
+        runners        = ["vpc-internal"]
         timeoutSeconds = 20
         request = {
           method = "POST"
@@ -228,12 +232,14 @@ Run `terraform apply`, then call the tool from a run. The host logs
 - With `no host of the workspace sent it within <n> seconds`, run
   `spotlight host status` on the host to check that it is running and reports
   to the workspace.
+- With `no host with the label <label> sent it within <n> seconds`, check that
+  a host of a pool or trust with that label is running.
 - With `The host's allow-list doesn't allow <host>.`, add the host to
-  `egress-allow`.
+  `egress-allow-private`.
 - With `Egress couldn't redeem the call's secrets`, check the host's log for the
   reason.
 - With `Egress couldn't inject secret <NAME>`, check that `egress-allow`
-  allows the secret's bound host.
+  or `egress-allow-private` names the secret's bound host, if either is set.
 
 For every rule and message, see
 [Sent from the network](/docs/reference/terraform/integration#sent-from-the-network).
