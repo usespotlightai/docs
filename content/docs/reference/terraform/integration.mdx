@@ -663,6 +663,7 @@ Action names are lowercase words joined by dashes, at most 64 characters.
 | `request` | object | required | The request. See [Requests](#requests). |
 | `from` | string | `spotlight` | `spotlight` or `network`. `spotlight`: Spotlight sends the request from its own servers. `network`: one of the workspace's hosts sends it. See [Sent from the network](#sent-from-the-network). |
 | `timeoutSeconds` | integer | `30` | 1 to 60. How long Spotlight waits for a host to send the request and return the response. Only when `from` is `network`. |
+| `runners` | array of strings | `[]` | Labels of runner pools and trusts, as on a [line](/docs/reference/terraform/line#placement). A host of a pool or trust with at least one of them sends it. Without it, any host of the workspace may. Only when `from` is `network`. Push pools have no hosts, so a label that only push pools have matches none. |
 | `uploads` | object | none | Files that Spotlight sends before `request`. See [Uploads](#uploads). |
 | `usage` | object | none | What a call used of a model, read from the response. See [Usage](#usage). |
 
@@ -894,6 +895,9 @@ A definition is rejected with:
 | `actions.<name>.request.url` | `is an http address. Egress injects secrets only into https requests. Please use an https address` | `from` is `network`, `auth` has `secrets`, and `url` starts with `http:`. |
 | `actions.<name>.timeoutSeconds` | `is how long Spotlight waits for a host to send the action. Only an action sent from the network has it. Please set from: network, or remove timeoutSeconds` | `timeoutSeconds` is set, and `from` is `spotlight`. |
 | `actions.<name>.timeoutSeconds` | `is 1 to 60 seconds` | `timeoutSeconds` below 1 or above 60. |
+| `actions.<name>.runners` | `goes only with from: network` | `runners` is set, and `from` is `spotlight`. |
+| `actions.<name>.runners` | `must each name a pool or trust label. <advice>` | An entry of `runners` is not a label. |
+| `actions.<name>.runners` | `must name <label> only once` | `runners` names a label twice. |
 | `actions.<name>.request.headers.<header>` | `is a Host header. Egress sends an action from the network to the host its URL names. Please remove the Host header` | `from` is `network`, and `headers` has `Host`. |
 
 Spotlight reads the response as it reads the response of a request it sends:
@@ -926,6 +930,7 @@ An action sent from the network fails with:
 | Message | Cause |
 | --- | --- |
 | `sending a request to <host> from the workspace’s network: no host of the workspace sent it within <n> seconds` | No host claimed the action, sent it and returned the response within `timeoutSeconds`. |
+| `sending a request to <host> from the workspace’s network: no host with the label <label> sent it within <n> seconds` | The same, for an action with `runners`. Several labels are joined by `or`. |
 | `sending a request to <host> from the workspace’s network: the action sets a Host header, so Spotlight didn’t queue it` | A `Host` header came from a template. Spotlight did not queue the action. |
 | `sending a request to <host> from the workspace’s network: The call's Host header names another host than its URL, so egress didn't send the call. Host: <host>` | Egress refused a `Host` header that names another host than `url`. |
 | `sending a request to <host> from the workspace’s network: <error>` | The host got no response. `<error>` is the host's reason, such as `The host's allow-list doesn't allow <host>.` |

@@ -86,6 +86,15 @@ Host names are compared without regard to case. The Spotlight address, and the
 storage hosts Spotlight names for the run, are always allowed. `*` alone is
 rejected at host start.
 
+`SPOTLIGHT_EGRESS_ALLOW_PRIVATE` names more hosts, in the same form. Egress
+allows them, also at a private address. They do not limit the other hosts: with
+`SPOTLIGHT_EGRESS_ALLOW` unset, any host stays allowed.
+
+A host in `SPOTLIGHT_EGRESS_ALLOW` is also reachable at a private address, so
+the private hosts are those of both settings. An egress image older than the
+setting ignores `SPOTLIGHT_EGRESS_ALLOW_PRIVATE`: update
+`SPOTLIGHT_EGRESS_IMAGE` when you pin it.
+
 ## Blocked addresses
 
 Egress checks the address it connects to, after resolving the host name.
@@ -93,7 +102,7 @@ Egress checks the address it connects to, after resolving the host name.
 | Address | Blocked |
 | --- | --- |
 | Loopback, link-local (including `169.254.169.254`), multicast, unspecified, `0.0.0.0/8` | Always. |
-| Private (RFC 1918, IPv6 unique local), `100.64.0.0/10`, `64:ff9b::/96`, `2002::/16` | Unless an allow-list entry names the host. An empty allow-list names no host. |
+| Private (RFC 1918, IPv6 unique local), `100.64.0.0/10`, `64:ff9b::/96`, `2002::/16` | Unless an entry of `SPOTLIGHT_EGRESS_ALLOW` or `SPOTLIGHT_EGRESS_ALLOW_PRIVATE` names the host. An empty list names no host. |
 | Any other | Never. |
 
 ## TLS
@@ -192,7 +201,7 @@ response it rewrites loses its `Content-Length` and is sent chunked.
 | `400` | `Egress is a proxy. Please send it an absolute URL, or CONNECT to a host.` | A request that is neither `CONNECT` nor an absolute URL. |
 | `403` | `Egress doesn't allow this sandbox to connect to <host>.` | The allow-list does not allow the host. |
 | `502` | `Egress couldn't reach <host:port>. Error: Egress never opens a connection to <ip>.` | A tunnelled `CONNECT` to an always-blocked address. |
-| `502` | `Egress couldn't reach <host:port>. Error: Egress opens a connection to private address <ip> only if the allow-list names the host.` | A tunnelled `CONNECT` to a private address the allow-list does not name. |
+| `502` | `Egress couldn't reach <host:port>. Error: Egress opens a connection to private address <ip> only if SPOTLIGHT_EGRESS_ALLOW_PRIVATE names the host.` | A tunnelled `CONNECT` to a private address the allow-list does not name. |
 | `502` | `Egress couldn't reach <host:port>. Error: <reason>` | Any other failure of a tunnelled `CONNECT`. |
 | `502` | `Egress couldn't reach <host:port>.` | A plain-HTTP or intercepted request that failed for any of these causes. The reason and the URL are left out. |
 | `502` | `Egress could not intercept TLS for <host>. Error: <reason>` | No certificate could be made for an intercepted host. |
@@ -220,7 +229,8 @@ Spotlight within 1 minute, it logs
 A [hook](/docs/reference/terraform/hook) request or an
 [integration action](/docs/reference/terraform/integration#sent-from-the-network)
 whose `from` is `network` waits until a host that reports to the workspace
-claims it. The host sends it from a one-off egress container,
+claims it. If it names `runners`, only a host of a pool or trust with one of those
+labels claims it. The host sends it from a one-off egress container,
 `spotlight-egress-call-<id>`, under the same [allow-list](#allowed-hosts) and
 [address rules](#blocked-addresses).
 
@@ -294,6 +304,7 @@ is never reserved for its runners.
 | `SPOTLIGHT_EGRESS_LISTEN` | `:3128` | The address egress listens on. |
 | `SPOTLIGHT_EGRESS_TLS_CERT`, `SPOTLIGHT_EGRESS_TLS_KEY` | none | A certificate and its key, as PEM files. With both, egress serves TLS 1.2 or later. Give both or neither. |
 | `SPOTLIGHT_EGRESS_ALLOW` | none | The allow-list for every run egress serves, as a host's. See [Allowed hosts](#allowed-hosts). |
+| `SPOTLIGHT_EGRESS_ALLOW_PRIVATE` | none | Private hosts every run egress serves may reach, as a host's. See [Allowed hosts](#allowed-hosts). |
 | `SPOTLIGHT_EGRESS_CA_BUNDLE` | none | A PEM file of certificate authorities egress trusts upstream, in addition to its image's system certificates. |
 | `SPOTLIGHT_EGRESS_RATE_LIMIT` | `50` | Requests each second for each workspace. `0` is no limit. See [Limits](#limits). |
 | `SPOTLIGHT_EGRESS_MAX_CONNECTIONS` | `200` | Open connections for each workspace. `0` is no limit. See [Limits](#limits). |
@@ -311,7 +322,7 @@ and exits `1`:
 | --- | --- |
 | `SPOTLIGHT_URL must be the address of the control plane, such as https://spotlight.example.com` | `SPOTLIGHT_URL` is not an absolute URL with a host. |
 | `SPOTLIGHT_EGRESS_TOKEN is required; it is the token the control plane issued for this egress` | No token. |
-| `SPOTLIGHT_EGRESS_ALLOW: <problem>` | An allow-list entry that cannot be read, as for a host. |
+| `SPOTLIGHT_EGRESS_ALLOW: <problem>`, `SPOTLIGHT_EGRESS_ALLOW_PRIVATE: <problem>` | An entry that cannot be read, as for a host. |
 | `SPOTLIGHT_EGRESS_TLS_CERT and SPOTLIGHT_EGRESS_TLS_KEY go together; set both or neither` | Only one of the two is set. |
 | `SPOTLIGHT_EGRESS_TLS_CERT and SPOTLIGHT_EGRESS_TLS_KEY: <error>` | The certificate or the key cannot be read. |
 | `SPOTLIGHT_EGRESS_RATE_LIMIT: "<value>" is not a number of requests each second, or 0 for no limit` | A rate that is not a number, or is below `0`. |
