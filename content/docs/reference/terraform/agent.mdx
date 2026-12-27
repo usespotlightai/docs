@@ -1,0 +1,153 @@
+---
+type: reference
+icon: BookText
+title: spotlight_agent
+description: A named agent of a team, with its prompt, tools, monthly ceiling, the lines it starts tasks on and its routines.
+---
+
+The `spotlight_agent` resource, and the API's `agent` kind: one
+[named agent](/docs/agents/agents-on-your-team) of a team. Needs a provider
+release after v0.1.0-rc.16.
+
+| Kind | Endpoint | Terraform | Address |
+| --- | --- | --- | --- |
+| `agent` | `/api/v1/resources/teams/{teamId}/agents` | `spotlight_agent` | `<team key>/<key>` |
+
+See [Resource API](/docs/reference/api/resource-api) for the operations, headers
+and errors every kind shares.
+
+## Example
+
+```hcl
+resource "spotlight_agent" "juno" {
+  team_id = spotlight_team.core.id
+  key     = "juno"
+  name    = "Juno"
+  role    = "Fixes flaky tests"
+  prompt  = file("${path.module}/agents/core/juno.md")
+
+  tools = [
+    spotlight_integration.core_sentry.integration,
+    spotlight_integration.core_linear.tools["comment"],
+  ]
+
+  avatar {
+    shape = "flower"
+    color = "amber"
+  }
+
+  tasks {
+    lines = [spotlight_line.core_delivery.key]
+  }
+
+  routine {
+    key         = "flaky-tests"
+    cron        = "0 8 * * 1-5"
+    timezone    = "Europe/Luxembourg"
+    instruction = "Find the tests that failed and then passed since yesterday. Fix one of them."
+  }
+
+  routine {
+    key         = "red-main"
+    on          = "github.checks.failed"
+    match       = { branch = "main" }
+    instruction = "Find the change that broke it, and tell its author."
+  }
+}
+```
+
+## Fields
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `teamId` | string | required | The team. In Terraform, `team_id`; changing it replaces the agent. |
+| `key` | string | required | Its key, unique in the team. Changing it replaces the agent. |
+| `name` | string | required | What people call it: one word of at most 24 letters, digits or hyphens that starts with a letter. Unique in the workspace, whatever the case. Not `Spotlight`, `here`, `channel` or `everyone`. |
+| `role` | string | none | What it does, in at most 80 characters. |
+| `prompt` | string | none | How it works, in at most 20,000 characters. |
+| `harness` | string | chosen | The [harness](/docs/reference/hosts/harnesses) it runs on. Without it, Spotlight chooses one when a host connects, and Terraform keeps it. |
+| `model` | string | none | The model. Without it, the harness's default. |
+| `effort` | string | none | `low`, `medium`, `high`, `xhigh` or `max`. |
+| `repositories` | list of string | all | The repositories it works in, as `owner/name`. Without it, those of the team's lines. |
+| `tools` | list of string | `[]` | The integration tools it may use: an integration, as in `sentry`, or one tool, as in `sentry.get-issue`. |
+| `monthlyCeiling` | integer | `50` | What it may spend in a month on work it starts by itself, in US dollars. 1 to 999,999. See [The monthly ceiling](/docs/agents/agents-on-your-team#the-monthly-ceiling). |
+| `avatar` | object | chosen | Its look. See [avatar](#avatar). |
+| `tasks` | object | none | The tasks it starts by itself. See [tasks](#tasks). |
+| `routines` | list of object | `[]` | When it wakes up. In Terraform, one `routine` block each. See [routine](#routine). |
+
+Read-only:
+
+| Field | Description |
+| --- | --- |
+| `managedBy` | `terraform`, or `app` for an agent made in Spotlight. In Terraform, `managed_by`. |
+| `warnings` | What does not work as written, as in `the team has no line docs, so the agent starts no tasks on it`. |
+
+### avatar
+
+| Field | Description |
+| --- | --- |
+| `shape` | `flower`, `diamond`, `square`, `clover` or `star`. |
+| `color` | `amber`, `red`, `blue`, `green`, `purple`, `pink`, `teal`, `orange` or `brown`. |
+
+### tasks
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `lines` | list of string | `[]` | The keys of the lines it may start tasks on. On other lines, it proposes them. |
+| `file` | string | `automatic` | `automatic` starts tasks. `propose` only proposes them. |
+| `maxOpen` | integer | `2` | How many tasks of its own may be open, 1 to 20. Above that, it proposes them. In Terraform, `max_open`. |
+
+These rules are for tasks that nobody asked for.
+
+### routine
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `key` | string | required | Its key, unique in the agent. |
+| `cron` | string | none | When it runs, as five cron fields, at least 15 minutes apart. |
+| `timezone` | string | `UTC` | The time zone of `cron`, as in `Europe/Luxembourg`. |
+| `on` | string | none | The event that starts it, as in `github.checks.failed`. See [GitHub events](/docs/reference/events/github-events#happenings). |
+| `match` | map of string | none | What the event must have, by field. Without it, every event of that name starts the routine. |
+| `instruction` | string | required | What the agent does then, in at most 4,000 characters. |
+
+Set `cron` or `on`, not both. An agent can have 50 routines, those that people
+ask for in a chat included.
+
+`match` compares whole values. Events from GitHub have `repository`, `branch`,
+`pull_request`, `label` and `author`, when GitHub sends them. Events from another
+integration have its marks: `channel` for the mark `slack.channel`.
+
+## Rules
+
+- A team can have 10 agents.
+- People can only pause and resume this agent in Spotlight. An apply does not
+  resume it.
+- Destroying an agent is final. See
+  [Delete an agent](/docs/agents/agents-on-your-team#delete-an-agent).
+- A team can't be deleted while it has an agent from Terraform.
+- A routine that paused itself starts again when its definition changes.
+
+## Take over an agent from the app
+
+An agent made in Spotlight can move to Terraform with its chats, notebook and
+routines:
+
+```hcl
+import {
+  to = spotlight_agent.juno
+  id = "<workspace id>/core/juno"
+}
+```
+
+The plan changes `managed_by` from `app` to `terraform`. After the apply, people
+can no longer change its settings in Spotlight. The
+[workspace export](/docs/reference/api/resource-api#export) writes these blocks
+for you.
+
+## Messages
+
+| Message | Meaning |
+| --- | --- |
+| `<name> is the name of another agent in this workspace. Please choose another name` | Names are unique in the workspace. |
+| `A team can have 10 agents. Please delete one first.` | The team is full. |
+| `the team has no line <key>, so the agent starts no tasks on it` | A warning. The apply succeeds. |
