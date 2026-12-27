@@ -2,21 +2,30 @@
 type: reference
 icon: BookText
 title: Replays
-description: How Spotlight keeps and refreshes a station's replay set, what a set is made of, task results and their reasons, judging against the accepted change, the judge's `guidance` field, success with its range, gains, side-by-side judging, a set's health, calibration, the replay with the answer, regressions, why a run cannot be replayed, spend and ceilings, and how a replay run differs from a task run.
+description: How Spotlight keeps and refreshes a station's replay set, what a set is made of, task results and their reasons, judging against the accepted change, the judge's `guidance` field, success with its range, gains, side-by-side judging, a set's health, calibration, the replay with the answer, regressions, why a run cannot be replayed, dropping a run, spend and ceilings, and how a replay run differs from a task run.
 ---
 
 A [replay](/docs/reference/glossary#replay) runs a work station's past task
 runs again under a [candidate](/docs/reference/glossary#candidate) config,
 and scores each one. Spotlight keeps one replay set for each work station and
 [refreshes it](#how-spotlight-keeps-the-set) from the station's runs.
-Spotlight starts every replay itself: for a
+Spotlight starts replays for a
 [search](/docs/reference/app/searches), for a
 [replay check](/docs/reference/api/replay-checks) of a planned change, and for
-the set's [replay with the answer](#replay-with-the-answer). See
+the set's [replay with the answer](#replay-with-the-answer). A person can start
+a [calibration](#calibration). See
 [How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station#the-replay-set-spotlight-keeps).
 
-The app has no page for a replay set, a replay or a replay run. The results
-show task by task in the [config pull request](/docs/reference/app/searches#the-pull-request)
+The app has no page for a replay or a replay run. The
+[Activity tab](/docs/reference/app/tasks-runs-and-the-inbox#activity-tab) of a
+station's page shows:
+
+| Section | Shows |
+| --- | --- |
+| "What needs attention" | The search, calibration and replay checks that run at the station, each with what it does and what it spent, and "Stop", which asks once more. What keeps searches from running, with "Calibrate" where a calibration helps. How the last calibration ended. |
+| "Replay set" | The set's runs, with "Run", linked to the run, "Ended" and "Drop". See [Drop a run](#drop-a-run). With none, `No runs in the replay set yet.` |
+
+The results show task by task in the [config pull request](/docs/reference/app/searches#the-pull-request)
 that a search opens and in the output of
 [`spotlight replay check`](/docs/reference/cli/replay-command#spotlight-replay-check).
 The replayed candidates show under
@@ -38,35 +47,38 @@ that applies decides.
 
 | Outcome | The run |
 | --- | --- |
-| Accepted | People's verdict passes the run: its [deciding action](/docs/reference/glossary#deciding-action) is Accepted and the run completed or stopped, or its deciding action is none of Accepted, Sent back and Held as wrong in a hold that ended with the reason **The line got it wrong**, its task's pull requests all merged and the run is the station's last completed run on the task. |
-| Sent back | People's verdict fails the run: its [deciding action](/docs/reference/glossary#deciding-action) is Sent back, or Held as wrong in a hold that ended with the reason **The line got it wrong**. |
+| Accepted | People's verdict passes the run: its [deciding action](/docs/reference/glossary#deciding-action) is Accepted and the run completed or stopped, or its deciding action is none of Accepted, Sent back and On hold for correction, its task's pull requests all merged and the run is the station's last completed run on the task. |
+| Sent back | People's verdict fails the run: its [deciding action](/docs/reference/glossary#deciding-action) is Sent back, or On hold for correction: a hold that ended with the reason **The line got it wrong**. |
 | Failed | The run ended `failed`, even when a person accepted it. A superseded run, or one that ended another way, goes on to the next rows. |
 | Asked a person | A person answered it, also when they decided the run later, it ended asking a person, or a person approved or dismissed a tool call it asked approval for. |
 | Other | None of the above, such as a run no person has acted on since. |
 
 When people did two things that decide the run at the same moment, the first
-of holding as wrong, sending back, accepting, parking and starting counts.
+of holding for a correction, sending back, accepting, parking and starting counts.
 
 ## How Spotlight keeps the set
 
 Spotlight creates a work station's replay set, empty, when a run of the
 station first ends, and keeps that one set for the station's life. Nobody
-creates, renames or deletes a set, or adds or removes its runs.
+creates, renames or deletes a set, or adds runs to it. A person can only
+[drop a run](#drop-a-run).
 
-A refresh reads the station's 100 newest ended task runs and changes the set:
+A refresh reads the station's 200 newest ended task runs and changes the set:
 
 | Change | Which runs |
 | --- | --- |
 | Takes out | Runs in the set that ended more than 90 days ago, and runs of a task that a search's [reflection](/docs/reference/app/searches#reflections) blamed on the task itself, unless a later reflection gave the task another cause. |
-| Takes out | Runs of a task with no [accepted change](#judging). |
-| Adds | Up to 30 runs in the set in all: the newest run of each task that has no run in the set, among the runs that can be replayed, ended within 90 days, and whose task has an accepted change at the station. A task that a reflection blamed on the task itself is not added. |
+| Takes out | Runs of a task with no [accepted change](#judging), runs that are not the station's first run of their task, and runs that can never be replayed again. |
+| Adds | Up to 30 runs in the set in all: the station's first run of each task that has no run in the set, when it can be replayed, ended within 90 days, was not dropped, and its task has an accepted change at the station. A task that a reflection blamed on the task itself is not added. |
+| Trades | In a full set, the oldest runs of the most common outcome for new runs of an outcome the set has too few of, while that evens the set out. |
 
 Runs are added one at a time: the outcome among "Accepted", "Sent back",
 "Asked a person" and "Failed" that the set, with the runs added so far, has
 fewest of, that some run left has, and that occurs fewer times than the most
 common outcome, "Other" included. Ties go to "Accepted", then "Sent back",
 "Asked a person" and "Failed". The newest run left of that outcome is added.
-With no such outcome, the newest run left is added. See [Outcomes](#outcomes).
+With no such outcome, the newest run left is added, one whose outcome is
+"Other" last. See [Outcomes](#outcomes).
 
 | A refresh runs | When |
 | --- | --- |
@@ -77,7 +89,18 @@ A refresh does not run while the set is in use: while a replay of it is
 queued or running, while a search of it is in progress, or while a
 [replay check](/docs/reference/api/replay-checks) waits for its baseline. A
 replay check does not refresh the set. A set whose station has left its line
-is not refreshed.
+is not refreshed. After a refresh that failed, Spotlight tries again after a
+minute, then waits longer each time, up to an hour. Until one succeeds, the
+station's page reads
+`Couldn’t refresh the replay set. Spotlight will retry later.`
+
+### Drop a run
+
+"Drop", beside a run under "Replay set" on the station's Activity tab, takes the
+run out of the set. It asks `Drop this run from the replay set?`, and "Drop run"
+confirms. The set never takes that run in again, and the next refresh fills its
+place. A run cannot be dropped while the set is in use. A person who is not on
+the team reads "Only team members can see this station’s replay set".
 
 ## Results
 
@@ -137,7 +160,10 @@ when its run is no longer in the set, or when the kept pull request diff was
 deleted.
 
 The judge asks one question of every replay run: `Does the candidate’s change
-do what the accepted change did?` When the candidate's station block has a
+do what the accepted change did?` Where the accepted run changed no file, it
+asks instead `Does the candidate hand the task to the same place as the accepted
+run?` The "Judge" section of the station's Config tab shows the question under
+"Asks". When the candidate's station block has a
 [`judge`](/docs/reference/terraform/line#judge-fields), the judge then checks
 each of its claims on its own. The run passes when the answer to the question
 is yes and, with claims, the share of the question and the claims met is at
@@ -173,7 +199,8 @@ one that went unscored for `unscored`. It reads `<reason>.`, or
 
 Without a reason to show, the side reads `Checks passed.`, `The run failed.`,
 `The repeats did not agree.`, `Nothing scored the run.`, `The replay has not
-finished.` or `Not replayed.`, by result.
+finished.` or `Not replayed.`, by result. A task whose replay ended before it
+came to the task reads `The replay ended before it ran this task.`
 
 When a replay stops, or reaches its ceiling, before a run that finished could
 be judged, that run is unscored with `Judge could not judge it: the replay
@@ -188,9 +215,13 @@ a result.
 | `exited` | `the agent stopped with an error` | Failed |
 | `refused` | `the config is not allowed in a replay` | Failed |
 | none | | Failed |
+| `usage-limited` | `the runner hit its model usage limit` | Unscored |
+| `credential-rejected` | `the model provider rejected the runner’s credential` | Unscored |
+| `secrets-not-allowed` | `the operator stopped letting the platform pool use secrets` | Unscored |
 | `unprepared` | `the run failed before the agent started` | Unscored |
+| `unfetched` | `git could not fetch the repository` | Unscored |
 | `unprovisioned` | `no runner was available` | Unscored |
-| `hooks-unanswered` | `hooks did not answer` | Unscored |
+| `start-gate-unanswered` | `start gates did not answer` | Unscored |
 | `runner-lost` | `Spotlight lost the runner` | Unscored |
 | `timed-out` | `the run went over the time limit of the host` | Failed |
 | `cancelled` | `the run was cancelled before a runner claimed it` | Unscored |
@@ -216,9 +247,12 @@ suspended on the way, add to the replay's spend.
 | `no-image` | `the check image is missing` |
 | `provision-failed` | `no runner was available for the check` |
 | `queue-timeout` | `no runner claimed the check in time` |
+| `content-left-out` | `the check ran without some binary files` |
+| `secret-redacted` | `the change contains a removed secret value` |
 | `skipped` | `the checks were skipped` |
 | `not-generated` | `the change was not made` |
 | `no-check-asked` | `the candidate has no check command`. When the candidate has a check but no change stack ended passed, failed, skipped or not generated. |
+| `result-lost` | `Spotlight lost the result of the checks`, which shows without `Checks could not run`. |
 
 A replay's checks run as a station's checks do. See
 [Checks](/docs/reference/app/change-stacks-and-decisions#checks).
@@ -229,6 +263,7 @@ A replay's checks run as a station's checks do. See
 | --- | --- |
 | `unavailable` | `no judge model was available` |
 | `no-reference` | `the task has no accepted change to compare with` |
+| `unlike-pair` | `one replay changed files and the other changed none, so the judge cannot compare them` |
 | `no-evidence` | `there was nothing to judge` |
 | `request-failed` | `the judge request failed` |
 | `insufficient-credits` | `the judge model account has no credits` |
@@ -237,6 +272,7 @@ A replay's checks run as a station's checks do. See
 | `errored` | `judging failed` |
 | `interrupted` | `judging was interrupted` |
 | `stopped-before-judging` | `the replay stopped before judging` |
+| `judge-changed` | `the team's judge changed before this run was judged` |
 
 ### Guidance
 
@@ -335,7 +371,11 @@ the live config at the station's current
 than a search's, unless that search's replay of the live config
 [calibrated the set](#calibration). Before Spotlight starts a search, it reads
 the health, and [skips the search](/docs/reference/app/searches#skip-reasons)
-when a check found a problem. A check not yet measured stops no search.
+when a check found a problem. A check not yet measured stops no search. The app
+lists the four checks under "Replay set health", the ⓘ beside a set in
+[Candidates](/docs/reference/app/insights#stations-and-sets), as "Noise", "Room
+to improve", "Judge agreeing with itself" and "Flaky checks", and shows a warning
+beside the set when one found a problem.
 
 | Check | Read from | Problem | Skip reason |
 | --- | --- | --- | --- |
@@ -441,15 +481,29 @@ finishing then starts the replay with the answer.
 A search that calibrates the set starts before the set's health is measured,
 so the health checks apply from the next search.
 
-A person can also calibrate the set from the station page. Its plan prices a
+A person can also calibrate the set from the station's Activity tab, where "What
+needs attention" says that a calibration is needed. "Calibrate" opens
+"Calibrate the station?" with the plan: the tasks, the repeats, the runs and what
+they and their judging are expected to cost, within the ceiling. When it cannot
+start, the plan says why. "Calibrate" there starts it. The plan prices a
 run from the config's newest replay that finished or priced 10 runs. The
 config's own live runs replace that price when they ended after the replay
 started and cost more. After 10 priced runs, a calibration a person started
 stops as `mispriced` when its runs cost more than 1.5 times the plan's price
 and the ceiling no longer pays for a reading. The station page then offers to
-calibrate again, priced from those runs, or asks for a higher `replay_check`
-ceiling. It reads "Calibrated the station"
-only when the calibration left a reading.
+calibrate again, priced from those runs, as "Retry for $X", or asks for a higher
+`replay_check` ceiling.
+
+The station page says how the last calibration a person started ended, when, and
+what it spent:
+
+| Shown | The calibration |
+| --- | --- |
+| `Calibrated the station` | Left a reading. |
+| `Calibration reached the $X limit without a result` | Reached its ceiling. |
+| `Calibration ended without a result. Runs cost $X instead of $Y.` | Stopped as `mispriced`. |
+| `Calibration stopped because the team’s judge changed` | Stopped when the team judge changed. |
+| `Calibration ended without a result` | Ended without a reading for another reason. |
 
 #### What a calibration costs
 
@@ -469,11 +523,14 @@ station's config or the team judge ends it.
 | Message | Resumes when |
 | --- | --- |
 | `Paused: set the line’s monthly_ceiling to $X, or wait until the month renews on <date>.` | The line's search month has room. `set` reads `raise` when the line already writes a `monthly_ceiling`. |
+| `Paused: the line’s search month keeps room for judging replays a second time until the verdicts are in, within <n> days.` | The verdicts are in. |
 | `Paused: raise its ceiling to $X.` | The line's `replay_check` ceiling is raised. |
 | `Paused: its runs aren’t priced yet.` | A run of the live config is priced. |
 
-A month or ceiling pause offers **Propose $X**, which opens a config pull request with the new
-ceiling.
+A pause that a higher written ceiling ends offers **Propose $X**, which opens a
+config pull request with the new ceiling. Once it is open, the page links to it
+as "Its pull request is open." While a calibration is paused, its row reads
+"Calibration paused at the spending limit".
 
 ## Reference replays
 
@@ -545,7 +602,9 @@ it never started:
 | `archive-gone` | `the starting working copy is gone` |
 | `attachments-gone` | `the briefing files are gone` |
 | `answer-gone` | `the answer is gone` |
+| `asked-a-person` | `the run went on with a person’s answer` |
 | `repository-gone` | `the repository is not on the line` |
+| `repository-missing` | `the run did not have a repository of the line` |
 | `not-at-the-station` | `the run was not at this station` |
 | `candidate-unfit` | `the candidate cannot run it` |
 | `cannot-start` | `the run could not start` |
@@ -610,4 +669,4 @@ run:
 | Change stack | Generated when the candidate sets `diffs: true`, checked, and never sent to GitHub. |
 | Archive | None is archived for a later run. |
 | Outcomes | Not recorded among the station's outcomes or in the Insights figures of the team's runs. |
-| Priority | Below every task run and chat run. At most 2 of a team's replay runs, other than a search's, are queued or running at once. A search's replay runs keep to its own limit; see [Spend and ceiling](/docs/reference/app/searches#spend-and-ceiling). |
+| Priority | Below every task run and chat run. The replay runs of a workspace's teams, other than a search's, share half its runner slots, up to 10 at once. Each team may always have 2 queued or running. A search's replay runs keep to its own limit; see [Spend and ceiling](/docs/reference/app/searches#spend-and-ceiling). |
