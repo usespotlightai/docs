@@ -19,19 +19,19 @@ and answer JSON.
 
 | Endpoint | Returns |
 | --- | --- |
-| `/overview` | The headline figures against the period before, spend and merged pull requests per day, config changes, and the stations worth improving. |
+| `/overview` | The headline figures against the period before, spend and merged pull requests per day, config changes, spend by what it paid for (`spendByPurpose`, as [`byPurpose`](#cost)), the stations worth improving, and the runs left out of their signals, by why (`leftOut`). |
 | `/flow` | Where tasks wait at each station, queued, running or in the inbox, and the time to pull request, first review and merge. |
 | `/pull-requests` | Spotlight's share of merged pull requests by week and repository, Spotlight's against people's, types, and review depth. |
 | `/pull-requests/list` | Every pull request opened or closed in the period, or still open, the latest first, a page at a time. |
 | `/shipping` | How fast Spotlight's pull requests ship against people's alone: time to merge by day and by type, review depth by week, time to first review, review bots, and how long merged pull requests spent at each stage. See [`/shipping`](#shipping). |
-| `/stations` | Each station's tally, per day and against the period before, with its task failures apart from its run failures. |
-| `/changes` | Every station config change in the period, with how the station's runs went before and after it. |
+| `/stations` | Each station's tally, per day and against the period before, with its task failures apart from its run failures. The tally counts runs by resolution (`resolutions`) and by station success (`stationOutcomes`, `successRate`). |
+| `/changes` | Every station config change in the period, with how the station's runs went before and after it (`markers`), and every change to a station's judge alone, with its re-judging (`judgeChanges`). |
 | `/config-change-outcomes` | The outcome verdict of each station config change in the period. See [`/config-change-outcomes`](#config-change-outcomes). |
 | `/agent-configs` | How runs went against what they cost on each agent config (harness, model, effort and harness profile), with the frontier marked for each outcome. |
 | `/people` | What the team's work asks of people, and who is active: new, weekly and monthly. |
-| `/cost` | Spend by harness, model, station and repository, from model to station to repository. `meteredSpend` is the part of `spend` that tools reported for the models they called, with [`usage`](/docs/reference/terraform/integration#usage); `null` without one. |
-| `/tools` | Which skills were enabled for the runs and which they read, week by week, and how each MCP server they called behaved. |
-| `/memory` | How many memories stand in the team (`standingCount`), how many runs were briefed with or recalled them, the memories forgotten in the period (`forgotten`), and runs with memories against runs without. |
+| `/cost` | Spend by what it paid for, and by harness, model, station and repository, from model to station to repository. See [`/cost`](#cost). |
+| `/tools` | Which skills were enabled for the runs and which they read, week by week, the skills no run read (`unused`), how each MCP server they called behaved, and the tools whose approval a person dismissed (`dismissals`). |
+| `/memory` | The team's standing memories, how many runs used them, the memories forgotten in the period, and runs with memories against runs without. See [`/memory`](#memory). |
 | `/traces` | Each task with a run in the range as one trace, with its runs that match the filters. See [`/traces`](#traces). |
 | `/alerts/{alertId}` | A station alert that fired: the rule that fired, the run that fired it, and the measure run by run around it. |
 
@@ -50,7 +50,7 @@ from now. `/traces` also takes:
 | --- | --- |
 | `lineId` | On this line. |
 | `stationId` | At this station. |
-| `outcome` | That ended this way: `completed`, `failed`, `stopped`, `exhausted`, `cancelled` or `superseded`. See [Run endings](/docs/reference/app/tasks-runs-and-the-inbox#run-endings). |
+| `outcome` | That ended this way: `completed`, `failed`, `stopped`, `exhausted`, `cancelled` or `superseded`. `failed` also lists the runs that timed out and then ended `exhausted` or `cancelled`. See [Run endings](/docs/reference/app/tasks-runs-and-the-inbox#run-endings). |
 | `harness` | On this harness. |
 | `model` | With this model; `~default` for runs that named none. |
 | `repository` | That worked this repository; `none` for runs that worked none. |
@@ -60,7 +60,7 @@ from now. `/traces` also takes:
 | `personId` | Of tasks this person opened. |
 | `day` | That ended on this UTC day of the range, as `YYYY-MM-DD`. |
 | `pullRequestState` | Of tasks whose pull requests are now, together, `open` (one is open), `merged` (all merged) or `closed` (the rest). |
-| `humanAction` | Whose human action was `started`, `parked`, `accepted`, `answered`, `sent-back` or `held-as-wrong`. |
+| `humanAction` | Whose human action was `started`, `parked`, `accepted`, `sent-back`, `held-as-wrong` or `answered`: a person answered the run and did not decide it. |
 | `resolution` | That ran and whose resolution is `accepted`, `sent-back`, `moved-on`, `failed` or `other`. |
 | `asked` | `true`: of tasks that asked a person in the inbox during the range. `false` narrows nothing. |
 | `week` | That ended in the week starting this UTC Monday, as `YYYY-MM-DD`. |
@@ -142,6 +142,50 @@ was queued; `endedAt`; and `ms`, `errors` and `cost`, each `null` until its
 usage is recorded. A station is `stationId`, `name`, `color`, `position` and
 `count`, the number of stations on its line.
 
+## `/cost`
+
+`GET /api/teams/{teamId}/insights/cost` takes `period`. It gives `period`,
+`cost` and `spendChange`, all spend against the period before, or `null` where
+either period was not priced in one currency. See
+[Cost](/docs/reference/app/insights#cost).
+
+| Field of `cost` | Type | Description |
+| --- | --- | --- |
+| `spend` | money or `null` | Everything the team's runs spent: its stations' and Agent chats' runs, and the runs Spotlight ran for it, such as change stacks, judging, replays and searches. `null`, with every slice empty, with none priced, or prices in more than one currency. |
+| `runSpend` | money or `null` | The part of `spend` that the stations' and Agent chats' runs made. The slices by harness, model, station and repository and the flow split this part. |
+| `byPurpose[]` | object | `spend` by what it paid for, the most first: `purpose`, `amount`, `share` of all spend, from 0 to 1, or `null`, and `runs`, the priced runs. `purpose` is `task-runs`, `agent-chats`, `change-review`, `judging`, `replays`, `searches`, `maintenance` or `other`. |
+| `meteredSpend` | money or `null` | The part of `spend` that tools reported for the models they called, with [`usage`](/docs/reference/terraform/integration#usage); `null` without one. |
+| `unpriced` | number | Runs that ran with no price. |
+| `mixedCurrencies` | boolean | Whether the prices came in more than one currency, so that nothing was summed. |
+| `byHarness[]`, `byModel[]`, `byStation[]`, `byRepository[]` | slice | `runSpend` split each way. A run that worked several repositories splits its cost evenly among them. |
+| `nodes[]`, `links[]` | object | The flow from model to station or Agent chats, and from there to repository. A node has `id`, `kind` and `key`; a link has `source`, `target` and `amount`. |
+| `cache` | object | `input`, `cacheRead` and `cacheWrite` tokens, and `cacheRate`, cache reads over everything the runs read, from 0 to 1. Each is `null` where nothing was counted. |
+| `cacheByStation[]` | object | The same for each station, with its `stationId`. |
+
+A slice has `kind` (`harness`, `model`, `tool-models`, `station`,
+`agent-chats` or `repository`), `key`, which one it is, or `null`, `amount`,
+`share` of `runSpend`, from 0 to 1, or `null`, `runs`, and `traced`, `false`
+for a slice made only of Agent chat runs, which `/traces` does not list.
+
+## `/memory`
+
+`GET /api/teams/{teamId}/insights/memory` takes `period`. See
+[Memory](/docs/reference/app/insights#memory).
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `period` | object | The period read. |
+| `standingCount` | number | Memories that stand in the team now. |
+| `memoriesBriefed`, `runsBriefed` | number | Memories briefed to a run, and the runs briefed with one. |
+| `memoriesRead`, `runsRead` | number | Memories a run read from the memory folder, and those runs. |
+| `memoriesRecalled`, `runsRecalled` | number | Memories a run looked up with `spotlight recall`, and those runs. |
+| `memoriesDelivered`, `runsDelivered` | number | Memories given to a run when it touched a path they are about, and those runs. |
+| `memoriesCutThenRead`, `runsCutThenRead` | number | Memories the cap cut from a run's briefing that the run then read, recalled or was given, and those runs. |
+| `cutThenRead[]` | object | The five memories cut most often from runs that then used them: `revisionId`, `key`, `body` and `runs`. |
+| `forgotten[]` | object | The memories forgotten in the period, the latest first: `revisionId`, `key`, `body`, `reason`, and `at`, when the pull request that deleted the file merged. |
+| `withMemories`, `withoutMemories` | object | The tally of the runs that were briefed with, read, recalled or were given a memory, and of the rest. |
+| `verdicts[]` | object | Each measure over the runs without memories against the runs with them. |
+
 ## `/shipping`
 
 `GET /api/teams/{teamId}/insights/shipping` takes `period` alone. It sets
@@ -213,18 +257,20 @@ Each outcome:
 | `collected` | number | Runs on the new config with people's verdict, up to `windowRuns`. |
 | `windowRuns` | number | The runs the window closes at: 10. |
 | `closedAt` | string or `null` | When the window closed or was superseded. |
-| `measures[]` | object | One for each measure once the window is closed or superseded. Empty while it collects. |
+| `baseline` | string or `null` | The runs that the runs after the change are compared with. `previous-config`: the last 30 runs on the config before it. `restored-config`: where those are fewer than 10 and the change brings back a config that ran earlier, the last 30 earlier runs on that config. `null` while it collects. |
+| `measures[]` | object | One for each measure once the window is closed or superseded. Empty while it collects. An outcome closed before a measure was added has none for it. |
 
 Each measure:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `measure` | string | `follow-ups-per-run`, `sent-back-or-held-rate` or `cost-per-accepted-run`. Lower is better for each. |
+| `measure` | string | `follow-ups-per-run`, `sent-back-or-held-rate`, `cost-per-successful-run`, `asked-a-person-rate` or `run-time`, in milliseconds. Lower is better for each. See [what each counts](/docs/reference/app/insights#impact). |
 | `before`, `after` | number or `null` | The measure over the runs before and after the change, or `null` where no run counts for it. |
-| `difference` | object or `null` | `estimate`, `after` less `before`, with `low` and `high`, the 95% bootstrap interval. `null` below 10 counted runs on either side, where the costs are in different currencies, or when the outcome is `superseded`. |
-| `verdict` | string or `null` | `better` when `high` is below 0, `worse` when `low` is above 0, else `no-clear-difference`. `null` when the measure was not compared: a side has fewer than 10 runs, the costs are in more than one currency, or the outcome is `superseded`. |
+| `difference` | object or `null` | `estimate`, `after` less `before`, with `low` and `high`, the 95% bootstrap interval. `null` when the measure was not compared. |
+| `verdict` | string or `null` | `better` when `high` is below 0, `worse` when `low` is above 0, else `no-clear-difference`. `null` when the measure was not compared. |
+| `uncompared` | string or `null` | Why the measure was not compared: `few-runs-before` or `few-runs-after`, fewer than 10 counted runs on that side; `mixed-currencies`; `no-successful-run`, none to divide the cost by on one side; or `superseded`. `null` when it has a verdict. |
 | `currency` | string or `null` | The currency of a cost; `null` for the other measures. |
-| `runsBefore` | number | Runs before the change that count for the measure, at most the last 30. |
+| `runsBefore` | number | Runs of the `baseline` that count for the measure, at most the last 30. |
 | `runsAfter` | number | Runs after the change that count for the measure. |
 | `likeWithLike` | boolean | `true` when runs are compared by size, small with small and large with large. |
 
@@ -268,7 +314,7 @@ On `/pull-requests/list`, where `<filter>` names the parameter as `author`,
 | `repository` names more than 50 repositories. | `Pull request filter takes at most 50 repositories.` |
 | `author`, `type`, `state`, `reverted`, `rounds` or `compared` names a value it does not take. | `Pull request filter <filter> must be one of <values>, not <value>.` |
 | A filter that takes one value is given more than once. | `Pull request filter takes one <filter>, not <count>.` |
-| `week` does not match `YYYY-MM-DD`, or cannot be read as a date. A day past the end of its month, as in `2026-02-31`, is read as a day of the next month. | `Pull request filter week must be a date in the form YYYY-MM-DD, not <value>.` |
+| `week` is not a date written `YYYY-MM-DD`, or there is no such day, as in `2026-02-31`. | `Pull request filter week must be a date in the form YYYY-MM-DD, not <value>.` |
 
 On `/agent-configs`, a `size` other than `small`, `medium` or `large`:
 `Agent config filter size must be one of small, medium, large, not <value>.`
