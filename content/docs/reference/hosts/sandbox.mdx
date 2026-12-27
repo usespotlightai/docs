@@ -163,7 +163,9 @@ long as it lives, with or without a run in it.
 Before the host delivers a run into a live sandbox, it restarts the sandbox's
 egress with the run's egress token, and copies the run's assignment into the
 sandbox. A run delivered into a live sandbox uses the image the sandbox
-started from.
+started from. When the host has another default image and can no longer start
+the sandbox's image, a queued run that does not name that image drains the
+sandbox, and starts in a new one.
 
 ## Memory
 
@@ -188,6 +190,7 @@ sandbox.
 | Rule | Value |
 | --- | --- |
 | Kept | Every 30 seconds, Spotlight requests the missing warm sandboxes of each line and drains the extra ones. A warm sandbox whose line changed its repositories, setups, image or `runners` drains, and a new one replaces it. |
+| New default image | A warm sandbox of a line that names no image drains when its host has another default image that it can start. A new one starts in that image. |
 | Placed | On a host that matches the line's `runners` and image and has two or more free places. A warm sandbox never takes the last free place of a host. The host starts it only when no run of the workspace waits for that host. |
 | Gives way | When a host has no free place and a queued run waits for a new sandbox, the host drains its oldest `ready` warm sandbox. It drains one at a time. The run takes the free place. A new warm sandbox replaces the drained one when the host has room again. |
 | Mirrors | The host mounts its mirror of each repository. A host with no mirror of a repository cannot warm the sandbox: the sandbox is `gone`, and the line gets no new warm sandbox for 15 minutes. |
