@@ -1,0 +1,120 @@
+---
+type: how-to
+icon: SquarePen
+title: Give your agents Slack apps
+description: Connect a workspace to Slack so each named agent has its own app, and set up the Slack manager app on a self-hosted Spotlight.
+---
+
+With this connection, Spotlight makes one Slack app for each agent, so your team
+can write `@Juno` in Slack. You need to be an admin of the Spotlight workspace
+and be allowed to install apps in Slack.
+
+The connection needs a Slack manager app in your Spotlight. If Spotlight says
+`Connect it with a Slack app of your own.`, there is none. Then
+[set one up](#set-up-the-manager-app) if you host Spotlight yourself, or
+[use your own Slack app](/docs/integrations/ask-spotlight-in-slack).
+
+## Connect the workspace
+
+<Steps>
+<Step>
+
+Open **Settings** from the workspace menu, then **Integrations** under your
+team's name. On the **Slack** row, select **Connect**.
+
+</Step>
+<Step>
+
+In Slack, choose the Slack workspace and allow the access.
+
+</Step>
+<Step>
+
+Wait until Spotlight has made the apps. If Slack wants a person to install one,
+Spotlight says so. Install it from there.
+
+</Step>
+<Step>
+
+In Slack, invite each agent to its channels, as in `/invite @Juno`, and
+[tag it](/docs/agents/tag-an-agent#in-slack).
+
+</Step>
+</Steps>
+
+One connection serves all teams of the Spotlight workspace. New agents get an app
+by themselves. When you rename or delete an agent, its app changes with it.
+
+Spotlight finds people by the email of their Slack account. Guests from other
+Slack organizations can't ask an agent. If an agent does not know you,
+[add that email to your account](/docs/administration/add-another-email-to-your-account).
+
+Disconnecting deletes the Slack apps of all agents. The chats stay in Spotlight.
+
+## Set up the manager app
+
+On a self-hosted Spotlight, create one Slack app that makes the others:
+
+<Steps>
+<Step>
+
+[Create a Slack app](https://api.slack.com/apps) and give it the **user** token
+scopes `app_configurations:read`, `app_configurations:write` and
+`managed_apps:install`. Leave token rotation off.
+
+</Step>
+<Step>
+
+Add the redirect URL
+`<SPOTLIGHT_PUBLIC_URL>/api/integrations/oauth/callback/slack`.
+
+</Step>
+<Step>
+
+Set `SLACK_MANAGER_CLIENT_ID` and `SLACK_MANAGER_CLIENT_SECRET` to the app's
+client ID and client secret, and restart Spotlight. See
+[Self-hosted settings](/docs/reference/self-hosted-settings#calls-out-of-spotlight).
+
+</Step>
+<Step>
+
+Let Slack reach `<SPOTLIGHT_PUBLIC_URL>/api/webhooks/slackagents` over HTTPS. If
+you have an [outbound allow-list](/docs/reference/self-hosted-settings#allowed-hosts),
+add `slack.com` and `files.slack.com`.
+
+</Step>
+</Steps>
+
+The manager app works in the Slack workspace that owns it. To use it in other
+Slack workspaces, Slack must admit it to the pilot for managed apps.
+
+## Let agents use Slack as a tool
+
+An app lets people talk to an agent. To let agents read channels and post in
+them, connect Slack as an integration too. On a self-hosted Spotlight, first add
+an OAuth client:
+
+<Steps>
+<Step>
+
+Create a Slack app with the **bot** token scopes `channels:history`,
+`channels:read`, `chat:write` and `users:read`, and the redirect URL
+`<SPOTLIGHT_PUBLIC_URL>/api/integrations/oauth/callback`.
+
+</Step>
+<Step>
+
+Add its client to `OAUTH_CLIENTS`, as in
+`{"slack":{"id":"...","secret":"..."}}`.
+
+</Step>
+</Steps>
+
+Then connect Slack under your team's **Integrations** and add it to the agent's
+tools.
+
+## Related
+
+- [Tag an agent](/docs/agents/tag-an-agent)
+- [Ask Spotlight in Slack](/docs/integrations/ask-spotlight-in-slack), with a Slack
+  app of your own.
