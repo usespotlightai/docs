@@ -98,13 +98,13 @@ make it ready.
 
 | Status | Message | Cause |
 | --- | --- | --- |
-| `404` | `No team <teamId> for this caller.` | The caller cannot see the team. |
-| `404` | `No correction pattern <patternId> on this team.` | No such pattern on the team. |
+| `404` | `Team <teamId> not found or inaccessible.` | The caller cannot see the team. |
+| `404` | `Pattern <patternId> not found on this team.` | No such pattern on the team. |
 | `409` | `The line already has <n> open maintenance tasks. Finish one first, or raise maintenance.max_open.` | Every slot on the line is taken. |
 | `409` | `The pattern cannot be filed: <reason>.` | The pattern cannot be routed, as in `the line has no work station to file it at` or `a memory cites a person’s message, and none of its corrections is one`, or the station search was refused. |
-| `422` | `A correction pattern is filed only once it surfaced, and this one is <state>.` | Filing a pattern that does not wait for the team. |
-| `422` | `A correction pattern is filed only once, and a station search for this one is being asked for.` | Filing a pattern while someone else's filing asks for its station search. |
-| `422` | `A correction pattern is dismissed only while it waits for the team, and this one is <state>.` | Dismissing a pattern that does not wait for the team. |
+| `422` | `A pattern is filed only once it surfaced, and this one is <state>.` | Filing a pattern that does not wait for the team. |
+| `422` | `A pattern is filed only once, and a station search for this one is being asked for.` | Filing a pattern while someone else's filing asks for its station search. |
+| `422` | `A pattern is dismissed only while it waits for the team or its maintenance task, and this one is <state>.` | Dismissing a pattern that waits for neither the team nor its maintenance task. |
 
 ## From a maintenance task's run
 
@@ -119,6 +119,6 @@ token.
 | `POST /api/runs/{runId}/maintenance/checks` | Takes `{ command, results }`, each result `{ correctionId, outcome, paths, pathsOmitted }`, with at most 100 paths of at most 1,000 characters each. `pathsOmitted` is how many more paths the check flagged and left out. Answers `{ caught, missed, tooWide, notCheckable }`. |
 
 A run whose task fixes no pattern is answered `404`:
-`No run <runId> held by this runner, or it fixes no correction pattern.` A
+`No run <runId> held by this runner, or it fixes no pattern.` A
 body with no command, no results, or a result about another pattern is
 answered `422`.

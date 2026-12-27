@@ -97,15 +97,15 @@ own:
 
 | Tab or section | Line |
 | --- | --- |
-| Overview | `Cost and delivery show here once stations run tasks.` |
-| Cost | `Cost by harness, model, station and repository shows here once stations run tasks.` |
-| People | `Load on people shows here once they open tasks, answer the inbox or chat with the agent.` |
-| Where work waits | `Where tasks wait shows here once they move through the stations.` |
-| Runs at each station | `Each station's runs show here once stations run tasks.` |
-| Config changes | `Config changes and results by harness, model and effort show here once stations run tasks.` |
-| Skills and tools | `Skills read and MCP servers called show here once stations run tasks.` |
+| Overview | `Cost and delivery metrics appear after the first task runs.` |
+| Cost | `After the first runs, compare costs by harness, model, station and repository.` |
+| People | `Team workload appears when someone creates a task, replies in the inbox or chats with an agent.` |
+| Where work waits | `Wait times appear as tasks move through stations.` |
+| Runs at each station | `Run counts appear after stations start processing tasks.` |
+| Config changes | `After the first runs, compare configuration changes and results by harness, model and effort.` |
+| Skills and tools | `Skill usage and MCP server calls appear after the first task runs.` |
 
-A part that could not be read reads `<part> could not be loaded.`, with
+A part that could not be read reads `Couldn’t load <part>.`, with
 "Try again".
 
 Figures open the Traces tab, narrowed by the pills listed under [Traces](#traces),
@@ -114,14 +114,14 @@ or narrow the Productivity tab's pull request list:
 | Selecting | Opens |
 | --- | --- |
 | A tile's figure | The Traces, Cost or People tab, or the pull request list, narrowed to what the tile counts where it can. |
-| A day's "Runs" in "Output against cost", `<n> runs` and `Runs with config` on Overview, a cost slice, a person's name in "What each person did", "Tasks" in "Where tasks wait", "Runs" and "Failed" in "By station", a failure reason, a skill's week, "Briefed", "Recalled" or station, an MCP server's counts, and a dismissed tool's count | The Traces tab, narrowed to those runs. |
-| A count in "Spotlight's share", "Week by week", "By repository", "Spotlight against people", "What Spotlight ships" and "Review depth" | The pull request list, narrowed to those pull requests. |
+| A day's "Runs" in "Output against cost", `<n> runs` and `Runs with config` on Overview, a cost slice, a person's name in "Individual activity", "Tasks" in "Where tasks wait", "Runs" and "Failed" in "By station", a failure reason, a skill's week, "Briefed", "Recalled" or station, an MCP server's counts, and a dismissed tool's count | The Traces tab, narrowed to those runs. |
+| A count in "Spotlight’s share", "Week by week", "By repository", "Spotlight against people", "Spotlight delivery" and "Review depth" | The pull request list, narrowed to those pull requests. |
 
 ## Overview
 
 | Figure | Counts | A rise is |
 | --- | --- | --- |
-| Spend | The cost of the runs, when every priced run is in one currency, with `Over <n> runs`. Otherwise it reads `–`, with `No priced runs` or `Prices in more than one currency`. | neither |
+| Spend | The cost of the runs, when every priced run is in one currency, with `Over <n> runs`. Otherwise it reads `–`, with `No priced runs` or `Multiple currencies`. | neither |
 | PRs merged | Pull requests that merged in the period, with `<n> closed unmerged`. Each pull request counts on its own, also when a task has several. | good |
 | Merge rate | Merged, of the pull requests that merged or closed unmerged in the period. Its change is in points. | good |
 | Cost per merged PR | Spend divided by PRs merged. | bad |
@@ -139,7 +139,7 @@ are 1 to 200 of them. Merge rate opens nothing.
 is charted only when every priced run in the period is in one currency;
 otherwise the card's description reads
 `Merged pull requests per day. Spend not shown. <reason>.`, with the reason
-`No priced runs` or `Prices in more than one currency`. Hovering over a day
+`No priced runs` or `Multiple currencies`. Hovering over a day
 shows `<spend> spent over <n> runs`, `<n> PRs merged` and
 `Config changed at <station>` for each config change that day. Its table lists
 "Day", "Runs", "Spend", "PRs merged" and "Config changes".
@@ -188,26 +188,28 @@ lists each worse signal:
 | Flagged above | The lowest line the signal crossed: 1.25 times the value it is compared with, or, for every signal but cost, 0.05 above it where that is higher. |
 
 A station whose spend came in more than one currency adds
-`Cost isn't compared. Prices are in more than one currency.` With none listed, the
-card reads `No station needs attention this period.`
+`Can’t compare costs across currencies.` With none listed, the
+card reads `No issues in this period.`
 
 ## Cost
 
 | Figure | Counts |
 | --- | --- |
-| Spend | The cost of the runs, when every priced run is in one currency. Otherwise `–`, with `No priced runs` or `Prices in more than one currency`. It includes what tools reported for the models they called in the runs, with [`usage`](/docs/reference/terraform/integration#usage). |
-| Tool models | The part of "Spend" that tools reported for the models they called. Only when it is more than zero, with `Models that tools called, part of spend`. |
+| Spend | The cost of the runs, when every priced run is in one currency. Otherwise `–`, with `No priced runs` or `Multiple currencies`. It includes what tools reported for the models they called in the runs, with [`usage`](/docs/reference/terraform/integration#usage). |
+| Tool models | The part of "Spend" that tools reported for the models they called. Only when it is more than zero, with `Spending on models called by tools`. |
 | Runs with no price | Runs with no cost: the harness did not price its turns, the costs are in more than one currency, or a metered tool call is unpriced. See [Spend](/docs/reference/app/tasks-runs-and-the-inbox#spend). |
 | Cache share | Cache-read tokens, of input, cache-read and cache-write tokens together, over the runs whose harness reported input and cache-read tokens. Otherwise `not reported`. |
 
-While the spend is in one currency, "By harness", "By model", "By station" and
-"By repository" split it, highest first, and "Where the spend goes" follows it
-from model to station to repository. "By harness" and "By model" count only
-what the harness spent. Each of them has its own "Tool models" slice for what
+While the spend is in one currency, "Spend by harness", "Spend by model", "Spend
+by station" and "Spend by repository" split it, highest first, and "Where the
+spend goes" follows it
+from model to station to repository. "Spend by harness" and "Spend by model"
+count only what the harness spent. Each of them has its own "Tool models" slice
+for what
 tools reported for the models they called, and "Where the spend goes" has a
 "Tool models" node beside the models, which flows to the stations. The "Tool
 models" slice does not open the Traces tab. A run on several repositories
-splits its cost evenly among them. "Read from cache" gives each station's "Cache share",
+splits its cost evenly among them. "Cache share by station" gives each station's "Cache share",
 "Cache read", "Cache write" and "Input" tokens, or reads
 `No station reported tokens in this period.` See
 [Spend](/docs/reference/app/tasks-runs-and-the-inbox#spend) for which
@@ -215,7 +217,7 @@ harnesses report tokens.
 
 ## People
 
-"What the work asks of people", over the tasks the period's runs worked:
+"Team workload", over the tasks the period's runs worked:
 
 | Figure | Counts | A rise is |
 | --- | --- | --- |
@@ -224,7 +226,7 @@ harnesses report tokens.
 | Sent-back rate | Runs whose resolution is Sent back, of runs, with `<n> runs`. It opens the Traces tab at the runs whose resolution is Sent back. Its change is in points. | bad |
 | Dismissed approvals | Approvals a person dismissed in the period, tool approvals and harness permissions alike. It opens the Traces tab at the tasks with a dismissal, when there are at most 200. | bad |
 
-"Who is using Spotlight":
+"Active users":
 
 | Figure | Counts |
 | --- | --- |
@@ -233,14 +235,14 @@ harnesses report tokens.
 | Weekly active | People with an activity in the last 7 days, whatever the period. |
 | Monthly active | People with an activity in the last 30 days, whatever the period, and the share of them active weekly. |
 
-"What each person did" lists each active person's "Tasks opened", "Actions",
+"Individual activity" lists each active person's "Tasks opened", "Actions",
 "Chats" (agent chats they started), "First seen" and "Last active". A new
 adopter is marked "New".
 
 ## Productivity
 
 The Productivity tab, `?tab=productivity`, has the sections "Where work
-waits", "What the agents ship", "Review and approval" and "Pull requests".
+waits", "Agent delivery", "Review and approval" and "Pull requests".
 
 ### Where work waits
 
@@ -272,7 +274,7 @@ Times show as p50 and p90. Each pull request counts on its own, also when a
 task has pull requests in several repositories. "PRs merged" here and on
 Overview count the same pull requests.
 
-### What the agents ship
+### Agent delivery
 
 This section and "Review and approval" count the pull requests described under
 [Pull requests](#pull-requests) over the period and the one before, together
@@ -314,8 +316,8 @@ it again shows every type.
 A stage's colour runs from "flows freely" to "jammed": its time against the
 longest stage's, at the percentile, for the same type. The longest stage is
 the worst bottleneck: its name is red, a badge under it reads
-`Worst bottleneck | <time>`, with `mostly <part>` at a station, and in the table a
-red dot marks it, `Worst bottleneck: the stage with the longest wait` on hover. Hovering over a station's name shows its
+"Slowest stage", and in the table a red dot marks it, `The stage with the
+longest wait` on hover. Hovering over a station's name shows its
 time queued, running and in the inbox. "Play" sets the chart moving, and
 "Pause" stops it. Its table groups the stages under "At the stations" and "On
 the pull request", with "Stage", "Time", and for stations "Queued", "Running"
@@ -324,7 +326,7 @@ and "In the inbox".
 #### Time to merge
 
 "Time to merge" gives the time from opening to merge of Spotlight's pull
-requests, "Spotlight's", and of people's alone, "People's alone", merged in
+requests, "Spotlight's", and of people's alone, "People’s alone", merged in
 the period, each with its change against the period before, where a fall is
 good. The chart draws both day by day. Its "Smoothing" switch picks "7-day
 rolling", the default, which takes the pull requests merged in the 7 days
@@ -335,12 +337,12 @@ has the same switch.
 merged, as `<n> merged` over both groups, with Spotlight's time and people's,
 slowest first by Spotlight's time. A type Spotlight has no time for comes last.
 
-#### Review depth as throughput climbs
+#### Review depth by week
 
-"Review depth as throughput climbs" gives, for each week from Monday, UTC, the
+"Review depth by week" gives, for each week from Monday, UTC, the
 share of the two groups' pull requests merged that week in the period that
 took "No review", "One round", "Two rounds" and "Three or more"
-[review rounds](#spotlight-against-people), with "Merged that week" as a line.
+[review rounds](#spotlight-against-people), with "Merged" as a line.
 Beside the chart, each bucket's count and share over the period.
 
 ### Review and approval
@@ -396,7 +398,7 @@ against people's alone, merged in the same period in the repositories
 Spotlight merged into, which its description names. Bots' pull requests and
 those with a Spotlight review task are left out of people's. With nothing
 Spotlight merged, its description reads
-`Spotlight merged no pull requests in this period. There is nothing to compare people's pull requests with.`
+`No Spotlight pull requests merged during this period. A comparison with human-only pull requests isn’t available.`
 
 | Row | Measures |
 | --- | --- |
@@ -423,7 +425,7 @@ title, is marked reverted, and the list shows its state as
 
 #### Types
 
-"What Spotlight ships" counts merged pull requests by type, Spotlight's against
+"Spotlight delivery" counts merged pull requests by type, Spotlight's against
 people's alone, with "Spotlight spent": what all the runs of the tasks behind
 Spotlight's pull requests cost, or `–` with the reason on hover. People's here
 are counted only in the repositories Spotlight merged into, as in "Spotlight
@@ -496,8 +498,8 @@ their address, by character code:
 type") and "State" ("Every state") narrow it. Following a figure elsewhere on
 the tab narrows it further, shown as a pill: "Week of", "Reverted", "Review
 rounds" (as above) or "Repositories" ("Where Spotlight merged"). Narrowed to
-nothing, the list reads `No pull requests match.`, with "Show every pull
-request"; with none in the period, `No pull requests in this period.`
+nothing, the list reads `No pull requests match.`, with "Show all pull
+requests"; with none in the period, `No pull requests in this period.`
 
 #### Retention
 
@@ -554,7 +556,7 @@ runs per day, failures in red, beside the change in its runs. Then:
 | Cost | The runs' cost, when all are in one currency. |
 | Median, p90 | The time the runs took. |
 
-A column from "Failed" to "Cancelled" shows only when the whole team's count
+A column from "Failed" to "Canceled" shows only when the whole team's count
 in the period is above 0. "Runs" and "Failed" open the Traces tab at the
 station's runs, or its failed ones. Each row has the anchor
 `#station-<stationId>`, which a station alert's "Open in Insights" opens.
@@ -620,11 +622,11 @@ with the last 30 such runs on the config before it:
 
 | State | Shows |
 | --- | --- |
-| Collecting | `Collecting <n> of 10 runs`. Hovering shows `Spotlight compares the first runs after the change that a person accepted, sent back or held as wrong. It gives a verdict for each measure when the window is full.` |
-| Closed | A table, "Outcome of the change", with "Before", "After" and "Verdict" for each measure. A missing value reads `–`. |
-| Superseded | `Cut short by a newer change at <n> of 10 runs`, then the table with "Before" and "After" only. Hovering the runs shows `A newer config change took effect before the window was full. Spotlight shows the numbers of the runs it had, and gives no verdict.` |
-| No outcome | `No outcome on record for this change.` |
-| Not loaded | `The outcome could not be loaded.`, with "Try again". |
+| Collecting | `Collected <n> of 10 runs`. Hovering shows `Spotlight compares runs before the change with the first runs afterward that passed work on, were accepted, were sent back or were put on hold for a correction. Each metric gets a verdict once enough runs qualify. Run time includes time spent waiting for replies.` |
+| Closed | A table, "Change outcome", with "Before", "After" and "Verdict" for each measure. A missing value reads `–`. |
+| Superseded | `No verdict. A newer change replaced this one after <n> of 10 runs`, then the table with "Before" and "After" only. Hovering the runs shows `No verdict available. A newer configuration took effect before enough runs qualified.` |
+| No outcome | `No outcome recorded for this change.` |
+| Not loaded | `Couldn’t load the outcome.`, with "Try again". |
 
 | Measure | Counts, on each side |
 | --- | --- |
@@ -635,12 +637,12 @@ with the last 30 such runs on the config before it:
 Lower is better for each measure. The verdict reads "Better", "Worse", "No
 clear difference" or "Not compared". Hovering it shows the 95% interval of the difference and
 how many runs each side counted, as in `Difference: -0.40 to -0.10, 95%
-interval. 30 runs before and 10 after the change. Runs are compared by size.`,
+interval. 30 runs before the change and 10 after. Runs are compared by size.`,
 or `Runs of all sizes are compared together.` A measure with fewer than 10
 runs on a side, or with costs in more than one currency, gets no verdict and
-reads "Not compared", and hovering shows `Not compared. <b> runs before and <a> after
-the change. A comparison needs 10 runs on each side, and costs in one
-currency.` See [How the verdict is worked out](/docs/improvement/why-a-config-change-gets-an-outcome-verdict#how-the-verdict-is-worked-out).
+reads "Not compared", and hovering shows why, as in `Not compared. The costs are
+in different currencies.` See [How the verdict is worked
+out](/docs/improvement/why-a-config-change-gets-an-outcome-verdict#how-the-verdict-is-worked-out).
 
 The panel ends with "Open the station" and "Improve". A change no longer in
 the period reads `This change is outside the period.`, with "Open the
@@ -653,14 +655,14 @@ harness, model, effort and [harness profile](/docs/reference/glossary#harness-pr
 together, as each run recorded them. It counts the runs that ran and ended in
 the period; a run with no recorded agent config is left out. Its description names
 the outcome charted, the fewest runs an agent config needs for the frontier, and the
-size rules. The filters sit in a menu, "Filter the agent configs", which counts those
-applied.
+size rules. Three menus above the chart narrow it, and "Clear" shows every
+station and size again.
 
 | Filter | Narrows to |
 | --- | --- |
-| Outcome | The outcome charted: "Accepted", the default, "Sent back", "Passed on", "Checks passed" or "Merged". |
-| Station | "Every station", or the runs at one work station. |
-| Task size | "Every size", or the runs of one size. |
+| Measure | The outcome charted: "Accepted", the default, "Sent back", "Passed on", "Checks passed" or "Merged". |
+| Station | "All stations", or the runs at one work station. |
+| Task size | "All sizes", or the runs of one size. |
 
 | Outcome | Of an agent config's runs |
 | --- | --- |
@@ -679,17 +681,18 @@ cost per run in that currency and a value, and no other such agent config costs 
 more and does as well or better, with either a lower cost or a better value.
 
 The chart plots each agent config priced in that currency with a value for the
-outcome, cost per run across and the outcome up, as "On the frontier" or
-"Other agent configs". Each frontier agent config is labelled with its name. A dot's size
+outcome, cost per run across and the outcome up, as "Best for the cost", for
+those on the frontier, or "Other agent configs". Each frontier agent config is
+labelled with its name. A dot's size
 is its runs, with a "Runs" legend of sizes under the chart. Hovering over an
-agent config shows its name, `<outcome> <value> · <cost> a run`, and `<n> runs`, with
-`· on the frontier` for a frontier agent config. With no runs, the card reads
+agent config shows its name, the outcome, "Cost per run" and "Runs", with "Best
+for the cost" for a frontier agent config. With no runs, the card reads
 `No runs match these filters in this period.`, and with no priced agent config that
 has a value for the outcome,
-`No priced runs to chart. Show the table for outcomes alone.`
+`No run costs available. Switch to the table to see outcomes.`
 The table groups the agent configs by harness, each as model, `<effort> effort` and
 `<profile> profile`, as far as each is set, with "Runs", "Cost per run" and
-each outcome; a trophy, "Best value", marks an agent config on the frontier of the
+each outcome; a trophy, "Best for the cost", marks an agent config on the frontier of the
 charted outcome.
 
 A run's size is measured by the lines it changed: the lines removed and added
@@ -711,8 +714,9 @@ is picked.
 With a station picked, the chart also draws the station's replayed candidates,
 the same points [Candidates](#chart) draws, hollow, for its replay set,
 charted in the currency the agent configs are compared in; with no such currency,
-none are drawn. The legend names them "Searched" and "Live config,
-replayed", and the side of the chart reads `<outcome> · replay success`. A replayed point's height
+none are drawn. The legend names them "Searched" and "Live configuration
+replay", and the side of the chart reads `<outcome> and replay success`. A
+replayed point's height
 is its replay success, scored by the candidate's own checks and judge,
 whatever outcome the card charts; it is not the live outcome the agent configs show.
 Hovering over one shows it as under [Chart](#chart). "Task size" does not
@@ -720,13 +724,13 @@ narrow replayed points, and they are not joined to the agent configs' frontier.
 
 | Note under the chart | When |
 | --- | --- |
-| `Replayed points show replay success on up to <n> runs of past tasks, not live outcomes. Each candidate's own checks and judge decide whether it succeeded. The task-size filter doesn't apply.` | Replayed points are drawn. `<n>` is the most runs any of them was scored on. |
-| `Replayed points show success only. They're hidden while the chart shows Sent back.` | "Sent back" is charted. |
-| `Replayed candidates aren't drawn. No live agent config has a priced outcome. The table lists them.` | The station has replayed points to draw, and the agent configs have a currency, but no priced agent config has a value for the outcome charted. |
-| `The replayed candidates could not be loaded.`, with "Try again" | Reading them failed. The rest of the tab still shows. |
+| `Replay points show results from up to <n> past runs. Each candidate’s checks and judge determine success. The task size filter doesn’t apply to replays.` | Replayed points are drawn. `<n>` is the most runs any of them was scored on. |
+| `Replayed points show success only. They’re hidden while the chart shows Sent back.` | "Sent back" is charted. |
+| `Replay candidates are hidden because no live configuration has an outcome with a known cost. Switch to the table to see them.` | The station has replayed points to draw, and the agent configs have a currency, but no priced agent config has a value for the outcome charted. |
+| `Couldn’t load the replayed candidates.`, with "Try again" | Reading them failed. The rest of the tab still shows. |
 
 While replayed points are drawn, the card's description adds
-`Replayed points show replay success on past tasks.` Whenever the station has
+`Replay points show success on past tasks.` Whenever the station has
 replayed points and the agent configs have a currency, except while "Sent back" is
 charted, the table adds a second table of the replayed configs, with "Config",
 "Source", "Runs scored", "Cost per run", "Replay success" and "Held out".
@@ -756,9 +760,9 @@ and baseline are current, whatever the period.
 The section reads the newest 500 replays started in the period. When there
 were more, it shows `Only the latest replays in this period are counted.`
 
-With none, it reads "No candidates replayed in this period" and `Spotlight
-replays the candidates of each automatic search here.`, with "Open the line",
-or "Open the team's lines" when no line is known.
+With none, it reads "No candidates replayed in this period" and `Replay results
+for candidates from automatic searches appear here.`, with "Open the line",
+or "Open the team’s lines" when no line is known.
 
 #### Stations and sets
 
@@ -769,10 +773,10 @@ removed station", followed by its replay set:
 | Part | Shows |
 | --- | --- |
 | Name | "Replay set". |
-| Size | `<n> tasks`, the different tasks its runs worked, with `(<m> runs)` when it contains more runs than tasks, or "No tasks yet". |
+| Size | `<n> tasks`, the different tasks its runs worked, with `(<m> runs)` when it contains more runs than tasks, or "No tasks replayed yet". |
 | Warning icon | When a [health](/docs/reference/app/replays#health) check found a problem, or a health check was not run. Hovering lists each warning as `<check>: <what it says>.`, then `<n> of <m> health checks not run: <checks>.` |
 | Station gone | When its station has left the line. |
-| No baseline | `The live config hasn't been replayed on this set. Nothing is compared with live.` when the set has no [baseline](/docs/reference/glossary#baseline). |
+| No baseline | `The live config hasn’t been replayed here.` when the set has no [baseline](/docs/reference/glossary#baseline). |
 
 #### Candidate rows
 
@@ -784,13 +788,13 @@ candidate, which opens it on GitHub in a new tab:
 
 | Column | Shows |
 | --- | --- |
-| Config | The candidate's name, a trophy ("Best value") when it is on its search's [frontier](/docs/reference/app/searches#frontier), and its replay's state, "Queued", "Running", "Stopped" or "Ceiling reached", until that replay has finished. Selecting it shows the whole row. |
+| Config | The candidate's name, a trophy ("Best for the cost") when it is on its search's [frontier](/docs/reference/app/searches#frontier), and its replay's state, "Queued", "Running", "Stopped" or "Ceiling reached", until that replay has finished. Selecting it shows the whole row. |
 | What changed | How its config differs from the live config, as a plan. |
 | Source | "Search", or "Live" for the live config. Hovering over the heading explains each, and the trophy. |
 | Replay success | A bar from 0% to 100%: the candidate's success, with its 95% range on hover, against a mark for the live config's, coloured by the significance of the gain over live. |
 | Candidate, Live | The candidate's success and the live config's, as percentages. |
-| Against live | Its [gain](/docs/reference/app/replays#gains) over the live config in points, as in `+16 pts`, with the significance and the set's minimum real gain on hover; or "Not compared". |
-| Cost per run, Live cost | What each spent per run. When the live config is priced in another currency, the candidate's cost is over all its scored runs, as its hover says, and "Live cost" reads `–`. Once the candidate has runs compared with the baseline, hovering "Cost per run" shows `Mean of <n> compared runs`, and a table with "Candidate", "Live" and "Change" for "Cost", "Tool models", "Harness tokens" and "Wall time". "Tool models" shows only when a side spent on tool models. A value that is not known reads `–`, and no change reads "Same". When a run of either side has no known price, the hover gives each side's priced runs, as in `Known price: 16 of 18 candidate runs, 5 of 5 live runs. Cost change needs a known price for every run.`, and "Change" reads `–` for "Cost" and "Tool models". |
+| Gain over live | Its [gain](/docs/reference/app/replays#gains) over the live config in points, as in `+16 pts`, with the significance and the set's minimum real gain on hover; or "Not compared". |
+| Cost per run, Live cost | What each spent per run. When the live config is priced in another currency, the candidate's cost is over all its scored runs, as its hover says, and "Live cost" reads `–`. Once the candidate has runs compared with the baseline, hovering "Cost per run" shows `Mean of <n> compared runs`, and a table with "Candidate", "Live" and "Change" for "Cost", "Tool models", "Harness tokens" and "Wall time". "Tool models" shows only when a side spent on tool models. A value that is not known reads `–`, and no change reads "Same". When a run of either side has no known price, the hover gives each side's priced runs, as in `Known prices: 16 of 18 candidate runs, 5 of 5 live runs. Calculating the cost change requires a price for every run.`, and "Change" reads `–` for "Cost" and "Tool models". |
 | Held out | Only when a candidate has a held-out replay: its held-out score, "Replaying" while that replay is queued or running, or `–`. |
 | Runs | The runs the figures cover. |
 
@@ -809,33 +813,31 @@ cost per run along the bottom and "Replay success" up the side:
 
 | Shape | Point | Height |
 | --- | --- | --- |
-| Diamond | `Live config, replayed (the search's tasks)`: the live config a search started from. One per search; with more than one search over the set, `Live config, replayed (tasks of the search on <day>)`. | Its search score: the live config's success on that search's searched runs. |
+| Diamond | `Live configuration replay (search tasks)`: the live config a search started from. One per search; with more than one search over the set, `Live configuration replay (search started <day>)`. | Its search score: the live config's success on that search's searched runs. |
 | Circle | "Searched". | Its [search score](/docs/reference/app/searches#scores), on its search's searched runs. |
 
-A searched candidate on its search's frontier is highlighted, as "On the
-search's frontier" in the legend; which candidates are on it follows the
+A searched candidate on its search's frontier is highlighted, as "Best for the
+cost" in the legend; which candidates are on it follows the
 search's [aim](/docs/reference/app/searches#aims). A search's
-`Live config, replayed` diamond is always counted as finished and always
+`Live configuration replay` diamond is always counted as finished and always
 marked on its search's frontier. Each point is labelled with its name, the
 baseline's as "Live config".
 
-Hovering over a point shows `Replayed <name>`,
-`Replay success <share> of <n> scored runs · <cost> a run`, and the set as
-`over <set>`, with its held-out score as
-`held out <share> of <n> held-out runs` once it has one, and
-`on the search's frontier` for a frontier candidate.
+Hovering over a point shows its name, "Source" as "Replayed", "Replay success"
+as `<share> of <n> scored runs`, and "Cost per run", with "Held out" once it has
+a held-out score, and "Best for the cost" for a frontier candidate.
 
 The chart is in the set's currency: its baseline's, or else that of its newest
 candidate. Only points whose replay has finished, has a score, and is priced in
 that currency are drawn, the search diamonds counted as finished. With nothing to draw, the chart reads
-`Nothing on this set has a priced score yet. Show the table to see the replays.`
+`No scores with known costs yet. Switch to the table to see replays.`
 
 ## Tools and skills
 
 The Tools and skills tab, `?tab=tools`, has the sections "Skills and tools"
 and "Memory". "Skills and tools" counts the runs that ran and ended in the
 period. With no skills, unused skills, MCP servers or dismissals to list, it
-reads "No skills or MCP servers used in this period", with "See the team's
+reads "No skills or MCP servers used in this period", with "See the team’s
 skills".
 
 ### Skills
@@ -911,10 +913,10 @@ server reads `–` under "Server".
 | Tile | Counts |
 | --- | --- |
 | Standing memories | The [memories](/docs/reference/glossary#memory) that stand in the team's memory sets now, whatever the period. |
-| Briefed | Memories briefed to the runs that ended in the period, cancelled runs included, each counted once, with `In the briefs of <n> runs`. |
+| Briefed | Memories briefed to the runs that ended in the period, cancelled runs included, each counted once, with `Included in the briefs for <n> runs`. |
 | Read | Memories the runs that ended in the period read from the `.spotlight/memory` folder, each counted once, with `From the memory folder in <n> runs`. |
 | Recalled | Memories the runs that ended in the period read with [`spotlight recall`](/docs/reference/cli/agent-commands#spotlight-recall), each counted once, with `With spotlight recall in <n> runs`. |
-| Delivered | Memories shown to the runs that ended in the period when they used a path the memory is about, each counted once, with `At a path they are about in <n> runs`. See [`spotlight hook post-tool-use`](/docs/reference/cli/agent-commands#spotlight-hook-post-tool-use). |
+| Delivered | Memories shown to the runs that ended in the period when they used a path the memory is about, each counted once, with `Matched a relevant file path in <n> runs`. See [`spotlight hook post-tool-use`](/docs/reference/cli/agent-commands#spotlight-hook-post-tool-use). |
 
 "Runs with memories and without" sets the period's runs that were briefed,
 read, recalled or delivered a memory against its other runs, under "Without", "With" and "Change",
@@ -925,7 +927,7 @@ included.
 "Cut, then read" lists the memories that the cap left out of a run's brief and
 that the run then read, recalled or was delivered, with how many runs did so.
 A memory here may need a better rank. With none, it reads
-`No run read a memory that the cap cut from its brief in this period.`
+`No runs read memories excluded by the brief limit during this period.`
 
 "Forgotten" lists each memory forgotten in the period, the latest first: its
 key and text, why it was forgotten, and when the pull request that deleted its
@@ -934,7 +936,7 @@ file merged. A memory counts here when a run proposed to forget it with
 pull request merged.
 
 With no standing memories, and none briefed, read, recalled, delivered or
-forgotten in the period, the section reads "No memories yet", with "Open the team's memory".
+forgotten in the period, the section reads "No memories yet", with "Open the team’s memory".
 
 ## Patterns
 
@@ -942,11 +944,11 @@ The Patterns tab, `?tab=patterns`, shows the mistakes that people keep
 correcting, one section for each of the team's lines. See
 [How maintenance works](/docs/maintenance/how-maintenance-works). With no
 lines, it reads "No lines yet" and
-`Patterns show here when people correct agents on a line.` On a line with
-maintenance turned off, the section's title reads
-`Maintenance is off on this line`. A line with more than one work station and
-no `maintenance` block has maintenance off. Its section also reads
-`Maintenance needs a station on a line with several work stations.` and
+`Patterns appear here as people correct agents on a line.` On a line with
+maintenance turned off, the section reads `Maintenance is off`. A line with more
+than one work station and
+no `maintenance` block has maintenance off. Its section also reads `Code fixes
+are on hold until the line has a maintenance station.` and
 `Line setting required: maintenance.station`.
 
 Each section starts with "Maintenance measures":
@@ -988,19 +990,19 @@ off, and hovering it shows why:
 
 | Cause | Shown as |
 | --- | --- |
-| The line has `max_open` open maintenance tasks | `Each maintenance slot on this line is taken. Filing opens when a maintenance task finishes.` |
+| The line has `max_open` open maintenance tasks | `All maintenance slots on this line are full. You can file again when a maintenance task finishes.` |
 | The line has no `maintenance.station`, for a `codebase` pattern | `Line setting required: maintenance.station` |
-| A station search for the pattern is being asked for | `A station search is already asked for. Filing opens again if the search does not start.` |
-| The pattern no longer waits for the team | `This pattern no longer waits for the team.` |
+| A station search for the pattern is being asked for | `Station search requested. You can file again if the search doesn’t start.` |
+| The pattern no longer waits for the team | `This pattern no longer requires team action.` |
 
 When the last station search for a pattern that waits for the team left its
 best candidate to a person (`needs-a-person`), the card shows why, the
 candidate's diff, and **Open config pull request**. Once pressed, it reads
-`Spotlight is opening its config pull request.` See
+`Opening a configuration pull request…` See
 [Spotlight's pick](/docs/reference/app/searches#spotlights-pick).
 
 A pattern's page, `…/lines/<lineId>/patterns/<patternId>`, shows the same card
-with "Corrections behind it": each correction's source, linked to its task,
+with "Corrections": each correction's source, linked to its task,
 its day, its text, its file and lines, and what a history check found:
 
 | Source | Shown as |
@@ -1020,7 +1022,7 @@ its day, its text, its file and lines, and what a history check found:
 | `not-checkable` | Not checkable |
 
 With no such pattern, the page reads "This pattern is gone" and
-`The team or the line it was seen on no longer exists.` The same patterns are
+`The original team or line no longer exists.` The same patterns are
 read through the [Maintenance API](/docs/reference/api/maintenance).
 
 ## Traces
@@ -1097,9 +1099,9 @@ The arrow folds a trace's runs away. Narrowed to nothing, the list reads
 `No traces match.`, with "Show every trace".
 
 The list holds the newest 5,000 runs that match. With more, it reads
-`Only the newest runs show. Narrow the list or pick a shorter period to see the rest.`
+`Showing the most recent runs. Filter the list or select a shorter period to see more.`
 
 With nothing traced in the period, the tab reads "No traces" and
-`No traces in the <period>. Create a task to leave one.`, as in
+`No traces in the <period>. Create a task to generate a trace.`, as in
 `No traces in the past 30 days.`, with "Create a task", which opens the
 team's first line.

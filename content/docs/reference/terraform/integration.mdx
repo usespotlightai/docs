@@ -274,7 +274,7 @@ The Integrations settings page shows the message at the bottom of the page.
 | `404` | `Team <teamId> not found.` | There is no such team, or the caller is not in its workspace. |
 | `404` | `Integration <integration> not found.` | The team has no such integration. |
 | `404` | `Integration <integration> doesn't take a team account.` or `Integration <integration> doesn't take a personal account.` | The integration has no `connection.oauth2`, or a person asks for their own connection and its `actsAs` is not `requester`. |
-| `409` | `Secret <NAME> not found. Please create it first.` | The workspace has no secret of the name that `oauth2.client.secret` gives. |
+| `409` | `Secret <NAME> not found. Create it first.` | The workspace has no secret of the name that `oauth2.client.secret` gives. |
 | `422` | `Integration <integration> has no OAuth2 client.` | Spotlight has no OAuth client for the integration. See [OAuth client](#oauth-client). |
 | `422` | `Integration <integration> has no OAuth2 client for its authorization server.` | The deployment's client for a discovered server has no `issuer`, or another one. See [Discovery](#discovery). |
 | `502` | `OAuth2 endpoints for integration <integration> not found.` | Discovery found no endpoints. See [Discovery](#discovery). |
@@ -785,13 +785,13 @@ A definition is rejected with:
 | --- | --- | --- |
 | `actions.<name>.uploads.send.body` | `is the body of the request that sends a file. Spotlight sends the bytes of the file as the body. Please remove body` | `send` has a `body`. |
 | `actions.<name>.uploads` | `sends files that Spotlight keeps. An action sent from the network cannot read them. Please remove from: network, or remove uploads` | `from` is `network`. |
-| `tools.<name>.action` | `names the action <action>, which uploads files. A tool has no files. Please name an action without uploads` | A tool names an action with `uploads`. |
-| `schedule.action` | `names the action <action>, which uploads files. A schedule has no files. Please name an action without uploads` | The schedule names an action with `uploads`. |
-| `on.<event>.<n>.action` | `names the action <action>, which uploads files. A chat event has no files. Please name an action without uploads` | A binding of a `chat.` event names an action with `uploads`. |
-| `on.<event>.<n>.action` | `names the action <action>, which uploads files. An inbox request event has no files. Please name an action without uploads` | A binding of `inbox-request.opened` names an action with `uploads`. |
-| `on.<event>.<n>.action` | `names the action <action>, which uploads files. A notice event has no files. Please name an action without uploads` | A binding of `notice.raised` names an action with `uploads`. |
-| `on.<event>.<n>` | `A chat event has no task to mark and no line to route by. Please remove mark and routes` | A binding of a `chat.` event has `mark` or `routes`. |
-| `on.<event>.<n>` | `A notice event has no task to mark and no line to route by. Please remove mark and routes` | A binding of `notice.raised` has `mark` or `routes`. |
+| `tools.<name>.action` | `names the action <action>, which uploads files. A tool has no files. Name an action without uploads` | A tool names an action with `uploads`. |
+| `schedule.action` | `names the action <action>, which uploads files. A schedule has no files. Name an action without uploads` | The schedule names an action with `uploads`. |
+| `on.<event>.<n>.action` | `names the action <action>, which uploads files. A chat event has no files. Name an action without uploads` | A binding of a `chat.` event names an action with `uploads`. |
+| `on.<event>.<n>.action` | `names the action <action>, which uploads files. An inbox request event has no files. Name an action without uploads` | A binding of `inbox-request.opened` names an action with `uploads`. |
+| `on.<event>.<n>.action` | `names the action <action>, which uploads files. A notice event has no files. Name an action without uploads` | A binding of `notice.raised` names an action with `uploads`. |
+| `on.<event>.<n>` | `A chat event has no task to mark and no line to route by. Remove mark and routes` | A binding of a `chat.` event has `mark` or `routes`. |
+| `on.<event>.<n>` | `A notice event has no task to mark and no line to route by. Remove mark and routes` | A binding of `notice.raised` has `mark` or `routes`. |
 
 #### Ready
 
@@ -921,7 +921,7 @@ If egress cannot inject a secret that the action names, it sends nothing.
 This happens when Spotlight denies egress the secret, or when the host's
 egress allow-list does not allow the secret's bound host. When
 Spotlight queues the action, a secret that does not
-exist fails it with `Secret <NAME> not found. Please create it first.`, and a
+exist fails it with `Secret <NAME> not found. Create it first.`, and a
 secret that is not bound to the request's host fails it with
 `Secret <NAME> is not bound to <origin>.`
 
@@ -1071,7 +1071,7 @@ refused before sending, did not change anything, so the run can send it again. A
 call that got no answer, that the service answered with another `5xx`, or that
 failed in a way Spotlight cannot tell, may have changed something. Spotlight does
 not send it again in that run, and refuses it with
-`This run used <tool> before and Spotlight did not learn how it ended`.
+`This run already requested <tool>, but the outcome is unknown`.
 
 Spotlight also posts a notice of an [`on`](#on) binding at most once for each
 event, and calls a tool that is not `readOnly` in a
@@ -1179,7 +1179,7 @@ place. A key of `approval` that names no generated tool gives a warning:
 
 At most 1,000 tools are generated, counted after `include`, `exclude` and the
 tools in `tools`. More is rejected at `<openapi, graphql or mcp>.tools` with
-`offers <n> tools from its <OpenAPI spec, GraphQL schema or MCP server>. A station can choose between at most 1000 tools. Please name the tools to offer in <openapi, graphql or mcp>.tools.include`.
+`offers <n> tools from its <OpenAPI spec, GraphQL schema or MCP server>. A station can choose between at most 1000 tools. Name the tools to offer in <openapi, graphql or mcp>.tools.include`.
 
 ### Generated tools
 
@@ -1451,11 +1451,11 @@ on = {
 ## Secrets in expressions
 
 No expression may read a secret. An expression containing `secret.` or
-`secret[` is rejected with `reads a secret's value. No expression may read a secret. Please name the secret in auth.secrets, and Spotlight injects it for the hosts it is bound to`.
+`secret[` is rejected with `reads a secret's value. No expression may read a secret. Name the secret in auth.secrets, and Spotlight injects it for the hosts it is bound to`.
 
 Secret references are not checked against the workspace's secrets when the
 definition is written. A request that uses a missing secret fails with
-`Secret <NAME> not found. Please create it first.`
+`Secret <NAME> not found. Create it first.`
 
 ## Errors and warnings
 
