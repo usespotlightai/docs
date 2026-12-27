@@ -100,24 +100,24 @@ a check names a real index, as in `integration.webhook.events[0].when`.
 | `poll.request.capture.*` | | `cursor`, `connection`, `response`, `status`, `headers` |
 | `poll.cursor` | | `body`, `cursor` |
 | `poll.events.*` | as for `webhook.events.*` | `body`, `cursor`, and as for `webhook.events.*` |
-| `actions.*.request.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs` |
+| `actions.*.request.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `said`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs` |
 | `actions.*.request.expect.success` | bool | the above, `response`, `status`, `headers` |
 | `actions.*.request.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.usage.inputTokens`, `.outputTokens`, `.cost`, `.currency`, `.model` | | `task`, `ask`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs`, `response`, `status`, `capture` |
-| `actions.*.uploads.each` | list | `task`, `ask`, `target` |
+| `actions.*.usage.inputTokens`, `.outputTokens`, `.cost`, `.currency`, `.model` | | `task`, `ask`, `said`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs`, `response`, `status`, `capture` |
+| `actions.*.uploads.each` | list | `task`, `ask`, `said`, `target` |
 | `actions.*.uploads.prepare.url`, `.query.*`, `.headers.*`, `.body` | | the above, `connection`, `file` |
 | `actions.*.uploads.prepare.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.uploads.send.url`, `.query.*`, `.headers.*` | | `task`, `ask`, `target`, `connection`, `file`, `prepared` |
+| `actions.*.uploads.send.url`, `.query.*`, `.headers.*` | | `task`, `ask`, `said`, `target`, `connection`, `file`, `prepared` |
 | `actions.*.uploads.send.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.uploads.complete.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `target`, `connection`, `uploaded` |
+| `actions.*.uploads.complete.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `said`, `target`, `connection`, `uploaded` |
 | `actions.*.uploads.complete.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.uploads.ready.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `target`, `connection`, `file`, `prepared` |
+| `actions.*.uploads.ready.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `said`, `target`, `connection`, `file`, `prepared` |
 | `actions.*.uploads.ready.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
 | `tools.*.inputs.*.default` | | `task` |
 | `tools.*.output` | | `task`, `inputs`, `connection`, `response`, `status`, `capture` |
 | `connection.oauth2.identity` | | `response` |
-| `on.*.*.to.*` | | `task`, `ask`, `chat`, `reply`, `request`, `notice` |
-| `on.*.*.mark.*.value` | | `task`, `ask`, `request`, `target`, `connection`, `uploaded`, `response`, `capture` |
+| `on.*.*.to.*` | | `task`, `ask`, `said`, `chat`, `reply`, `request`, `notice` |
+| `on.*.*.mark.*.value` | | `task`, `ask`, `said`, `request`, `target`, `connection`, `uploaded`, `response`, `capture` |
 
 `item` is seen only when the event has `forEach`. `lookup` is seen only when
 the event's lookup has `call`. Captures are the names in
@@ -131,7 +131,7 @@ What an action has at run time depends on what calls it:
 | --- | --- |
 | a tool | `task`, `inputs`, `connection` |
 | an event's `lookup.call`, for a read-only tool | `inputs`, `connection` |
-| an `on` binding for a task event | `task`, `ask`, `target`, `uploaded`, `connection` |
+| an `on` binding for a task event | `task`, `ask`, `said`, `target`, `uploaded`, `connection` |
 | an `on` binding for a chat event | `chat`, `reply`, `target`, `uploaded`, `connection` |
 | an `on` binding for an inbox request event | `task`, `request`, `target`, `uploaded`, `connection` |
 | an `on` binding for a notice event | `notice`, `target`, `uploaded`, `connection` |
@@ -192,10 +192,18 @@ for a binding of `notice.raised` that reads `task.title`.
 | `ask.station` | string | The name of the task's station. |
 | `ask.attachments` | list | The files of the question, as a handover's screenshots. Each has `id`, `name`, `type` and `size`. Empty when the task does not wait on a person. |
 
+`said`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `said.agent` | string | The name of the agent that spoke on the task, for `task.agent-replied`; otherwise `""`. |
+| `said.body` | string | What the agent said, for `task.agent-replied`; otherwise `""`. |
+
 `chat`:
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `chat.agent` | dyn | The name of the agent that replies, or null when the chat has no named agent. |
 | `chat.marks` | map of string | The chat's marks, by kind, as in `chat.marks["slack.channel"]`. For `chat.refused`, the marks of the chat the happening was for, or the marks of the happening when there is no chat. |
 
 `reply`:
