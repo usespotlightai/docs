@@ -17,22 +17,13 @@ Each round gives the agent more chances to tune a candidate to familiar tasks. T
 
 ## Tasks the agent never sees
 
-So a search splits its replay set before it starts. About 30% of the set's
-tasks are held out: the agent never sees them, and the candidates are never
-replayed on them while the search runs. The rest are the searched tasks, the
-ones the agent studies and every candidate is replayed on.
+Before the search begins, Spotlight reserves about 30% of the tasks for the final comparison. It replays the live configuration on the whole set to establish a baseline.
 
-The agent is not told which tasks are held out, only how many. `spotlight
-history` in its run leaves out the held-out tasks' runs and their results,
-and it cannot read their traces. When a stalled search looks into why its
-tasks fail, it looks only at searched tasks. Team memories stay out of a search
-altogether: its agent can neither recall nor propose one.
-Once the search stops searching, the best candidates are replayed on the
-held-out tasks, and those scores are the ones to trust. Each score, and each
-candidate's gain over the live config, comes with a range; see
-[Every result comes with a range](/docs/improvement/why-changes-are-replayed-on-past-tasks#every-result-comes-with-a-range).
+During each iteration, the agent studies the remaining tasks and tests candidates on them. It knows how many tasks Spotlight reserved. It can’t see their traces, and `spotlight history` omits their runs and results. Even when a search stalls, the agent can investigate only the tasks it has seen. It can’t recall or propose team memories during a search.
 
-A few choices follow from this.
+Once the agent finishes proposing changes, Spotlight tests the strongest candidates on the reserved tasks. Compare their scores with the live baseline on those same tasks. [Each result includes a range](/docs/improvement/why-changes-are-replayed-on-past-tasks#every-result-comes-with-a-range) that shows the uncertainty in the score and the estimated gain.
+
+Several rules keep the comparison useful.
 
 - The split is by task, not by run. If a set contains two runs of one task, both
   land on the same side, so nothing about a held-out task leaks through a run
@@ -52,9 +43,6 @@ A few choices follow from this.
   as one iteration may propose. Replaying every candidate
   there would cost the most, and a score on held-out tasks is only worth having
   for a candidate that might go forward.
-- The station's live config is replayed on the whole set at the start, so it
-  has a held-out score to compare with from the beginning. The same replay
-  becomes the set's baseline.
 
 A gain on familiar tasks may disappear on new ones. Spotlight flags two cases.
 

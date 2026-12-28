@@ -140,27 +140,17 @@ as one.
 
 ## Chats take back what was not read
 
-Planning chats with the agent have a variant of the same problem. A person
-sends messages, a run is started to answer them, and the run fails before the
-agent has a session, for example because its setup failed. From the person's
-side the messages were sent. From the agent's side they were never read.
+A message can reach Spotlight before it reaches the agent. For example, setup might fail before the agent starts a session.
 
 When a chat run ends without reporting a session, Spotlight queues its messages again and includes them with your next message. If the agent read them before the run failed, it may see them twice. Spotlight accepts that risk so a failed run doesn’t silently lose a message.
 
 ## What an archive keeps, and for how long
 
-Spotlight retains a task's archive for as long as the task is unfinished. It expires some
-days after the task finishes, and a chat's some days after the chat leaves its
-conversation. Both go at once when their task or chat is deleted. A run that
-finds no archive starts from a fresh checkout of the task's branch and a new
-conversation, and the notes carry the work as above. An archive a task's run
-started from is also retained for 30 days after that run started, and while the run is in a
-replay set, so the run can be
-[replayed](/docs/improvement/why-changes-are-replayed-on-past-tasks). The task's
-newest archive stays at least as long as any older one, so a reopened task never
-continues from older files. How long each kind of archive is retained, and how
-large one may be, is in [Limits and
-timeouts](/docs/reference/limits-and-timeouts#working-copy-archives).
+Spotlight keeps the latest archive while a task is open. When a task finishes or a chat stops carrying its conversation, the usual retention period is seven days. Deleting the task or chat removes its archives, even if a replay depends on them.
+
+If a run starts from an archive, Spotlight keeps that archive for 30 days from the start of the run and while a replay set needs it for a [replay](/docs/improvement/why-changes-are-replayed-on-past-tasks). Spotlight also keeps the newest archive as long as it keeps any older one. This ensures that reopening a task restores the latest files. See [Working copy archive limits](/docs/reference/limits-and-timeouts#working-copy-archives) for size limits and expiration rules.
+
+If there’s no archive to restore, the next task run starts with a fresh checkout of the task’s branch and a new conversation. The station notes still provide context.
 
 An archive also leaves things out when something else can put them back. When a
 repository has a setup command, the archive skips the files the repository

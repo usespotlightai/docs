@@ -9,60 +9,21 @@ When an agent needs help, it asks a question and pauses until someone answers. F
 
 ## The inbox contains conversations
 
-The inbox lists conversations rather than tasks, and a conversation is a stretch
-of one task's trail: it starts when the task first asks a person something, and
-it ends when the task is passed on to another station or finishes. Every answer,
-every follow-up question and every note in between belongs to that one
-conversation.
+A task can need your input at several stations. **Inbox** groups questions, replies, and notes from the same visit to a station into one conversation.
 
-A task that asks at triage, is answered, asks again, and is then passed on to
-spec has had one conversation. If spec later asks something, that is a second
-conversation and a second inbox item. Both stay in the inbox after they are
-resolved, so a person can go back to what was said.
+For example, Triage asks you to clarify a request, then follows up on your answer. Both questions appear in one item. When the task moves to Spec, that conversation closes. A question from Spec starts a new item. You can still read the earlier exchange under **Resolved**.
 
-Our reading of the design, which the product does not spell out, is that a
-person attends to a question and its back-and-forth. A task can travel a whole
-line and ask at three stations. Each of those is a separate exchange with its
-own context, and each is over once the task moves on. Listing the task once
-would blur them together; listing every note would split one exchange into
-many. The conversation is the unit that matches how the back-and-forth goes.
-
-It also connects to how the board works. Spotlight does not keep a status field
-on a task (see [Lines, stations and
-tasks](/docs/getting-started/lines-stations-and-tasks)). A task is waiting for a
-person when its last question has no answer, and its conversation stays open in
-the inbox, answered or not, until the task is passed on. The board and the
-inbox read one trail.
+The board and **Inbox** use the same [task history](/docs/getting-started/lines-stations-and-tasks). An unanswered question means the task is waiting for someone. Answering lets work resume, but the conversation can stay open until the task moves on or finishes.
 
 ## Who sees a question
 
-A conversation appears in the inbox of the task's assignee, the one person the
-agent waits on. How a task comes to have one is in [Tasks, runs and the
-inbox](/docs/reference/app/tasks-runs-and-the-inbox#fields). A task that an
-outside event opened gets the person the event names, or else the default
-assignee of its line (see
-[`spotlight_line`](/docs/reference/terraform/line#line-fields)). It can still
-have none, and then its question waits for the team: it appears in the inbox of
-every member of the task's team. The first member who answers it or resolves it
-becomes the assignee, and the question leaves the inboxes of the others. A Slack
-integration can also carry the question to the task's thread, where a reply
-answers it (see [How outside events reach a
-task](/docs/getting-started/how-outside-events-reach-a-task)).
+Start with the task’s [assignee](/docs/reference/app/tasks-runs-and-the-inbox#fields). When an external event creates a task, Spotlight uses the person the event identifies or the [line’s default assignee](/docs/reference/terraform/line#line-fields).
 
-If nobody receives a question, a task can stall without anyone noticing. Sending the question to the whole team gives someone a chance to pick it up. Assigning the task to the first person who answers prevents conflicting replies and gives the agent one person to ask next time.
+- **Assigned task.** The assignee receives the question. Someone who answered, wrote a note, or coauthored one follows the task. Followers can read open conversations and runs without getting notifications. An approval or connection request addressed to a specific person still needs that person’s answer.
+- **Unassigned task.** Every team member receives the question. The first member to answer or resolve it becomes the assignee. Other members stop receiving the question, so the agent has one person to ask next time.
+- **Task held by a person.** Sending a message that puts a running task on hold assigns it to the sender. Anyone who can [act on the team’s tasks](/docs/reference/roles-and-permissions#team-access) and has the item can answer or resolve the conversation. A request addressed to a specific person stays with that person.
 
-Other people who write in a task follow it. A person who answers, writes a
-note, or is a co-author of one, sees the task's open conversations and runs
-in their inbox while someone else is its assignee. They can read along but not
-answer, and the task sends them no notifications. This keeps the people
-who took part in the decision in view of where it goes, without a second
-person the agent waits on.
-
-A team member can send words to a running agent, and those words land
-on the trail as part of the task's story. They put the task on hold and assign
-it to that member. While a person holds the task, anybody who
-[acts on the team](/docs/reference/roles-and-permissions#team-access) can send
-words to its agent.
+A Slack integration can also deliver the question to the task’s thread. An eligible person can answer there. See [How outside events reach a task](/docs/getting-started/how-outside-events-reach-a-task).
 
 ## Failures are questions too
 
@@ -79,27 +40,13 @@ A broken endpoint therefore produces one item whose count keeps rising, and the
 count itself tells a person something: a failure seen once is different from
 one seen twenty times.
 
-## Approvals belong on the task
+## Where approval requests appear [#approvals-belong-on-the-task]
 
-Some things an agent may only do with permission. An integration tool can
-declare that a person must approve each use, with a reason that is shown when
-they decide (see [Require approval before a tool runs](/docs/integrations/require-approval-before-a-tool-runs)). A harness profile can
-say the same about the harness's own actions, such as running a command or
-editing a file: its `ask` rules send those requests to a person in the same way
-(see the [`spotlight_harness_profile`](/docs/reference/terraform/harness-profile) reference). Those
-harness rules are guardrails; what actually limits an agent is described in
-[The sandbox is the security
-boundary](/docs/security/the-sandbox-is-the-security-boundary).
+A tool can [require approval for each call](/docs/integrations/require-approval-before-a-tool-runs). A [harness profile](/docs/reference/terraform/harness-profile) can also require permission for actions such as running a command or editing a file. These rules help people review actions. The [sandbox](/docs/security/the-sandbox-is-the-security-boundary) enforces the limits on what an agent can access.
 
-When an agent reaches one of these, the task asks, and the approval appears in
-the inbox like any other question, as a conversation with Approve and Dismiss
-on it. The agent
-learns from its own call that a person has been asked and that it should stop
-and hand over. Its run then pauses, and carries on once the person answers. The approval lives on the task's own trail
-rather than in a separate list of pending approvals, because an approval is
-never meaningful on its own: it is a conversation on a task. Keeping it there
-means asking, deciding and using the approval happen in one save of one task,
-and the inbox shows and answers it with the machinery it already has.
+On a task, the approval appears in the **Inbox** conversation with the surrounding notes. The agent hands over and the run pauses until someone selects **Approve** or **Dismiss**. The task history records the request and decision together.
+
+When a named agent requests approval for a tool call in a chat, decide in that chat. A team member can review a call in the team chat. In a private chat, only the person who started it can decide. See [What an agent may do](/docs/agents/agents-on-your-team#what-it-may-do).
 
 The rules on a decision are narrow, and each has a plain effect (the full set is
 in [Tasks, runs and the

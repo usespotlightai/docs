@@ -22,6 +22,18 @@ Read the MDX frontmatter, introduction, and nearby pages. Use [Diátaxis](https:
 
 Keep short explanations that help readers make a decision safely. If a section answers a separate question, prefer a descriptive link to the relevant page. Flag larger splits, moves, or changes of purpose during a copy review.
 
+## Describe the product as it works today
+
+Read the page as someone encountering Spotlight for the first time. Organize it around the decisions they face today. Keep release history in upgrade guides unless it changes what a reader can see or do now.
+
+1. Trace the same workflow through the overview, tutorial, how-to, explanation, troubleshooting, and reference pages. Search for old labels, defaults, and assumptions as well as current names. Check examples, tables, and error recovery steps.
+2. Check who can act, where they start, what Spotlight chooses automatically, what they can override, and who sees the result. Compare fresh setups with existing workspaces. Distinguish a default from a requirement.
+3. Rewrite the affected passage as a whole. Put prerequisites before the first action that needs them. Introduce alternatives at the decision point. Remove obsolete steps and repeated caveats. Keep details in the page best suited to explain them and link there from other pages.
+4. Preserve supported exceptions, compatibility rules, and migration paths. Explain older behavior through the reader’s present question, such as where to find an existing chat.
+5. Follow the links as a reader. Check that the next page starts from the state the previous page produced. Report any conflicting evidence you couldn’t resolve.
+
+For example, a person planning work can choose a named agent. Starting from a station opens a private chat with the team’s oldest agent. Say which choice each entry point offers. Calling both “the team’s agent” hides that distinction.
+
 ## Sound like Spotlight
 
 - Write like a teammate who knows the product. Address the reader as “you.” Name the actor when readers need to distinguish their own actions from those of an agent, a workspace admin, or Spotlight.
@@ -57,6 +69,7 @@ Use the version the page documents. Check the rendered UI or the corresponding p
 
 ## Review checklist
 
+- [ ] Do related pages agree on prerequisites, defaults, permissions, and outcomes for each entry point?
 - [ ] Does the page answer its reader’s question in the right form?
 - [ ] Can the reader tell what happens next, who can act, and how to recognize success where relevant?
 - [ ] Do names, examples, and quoted messages match the documented version?

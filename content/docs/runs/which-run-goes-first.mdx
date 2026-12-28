@@ -32,44 +32,20 @@ depth three on one line goes before a run at depth one on another.
 
 ## Deeper runs first
 
-The effect is that runs further along a line go before runs nearer its start.
-The run of a task about to be reviewed is claimed before the run that triages
-a new request.
-
-No reason for this order is written down, so what follows is our
-interpretation: it finishes work already in flight before starting new work. A
-task at code review has had several runs spent on it and is close to a pull
-request; a task at triage has had none. If capacity is short, taking the deeper
-run first turns the investment already made into something finished sooner, and
-it keeps a line from filling up with half-done tasks while new ones keep
-arriving at the front. A steady stream of deep work can, in turn, keep a new
-request waiting. With enough hosts that never matters, because everything runs
-at once; the order only decides anything when there is a queue.
+Suppose one eligible run is ready for code review and another is waiting for triage. If review is deeper in the line, the next available runner takes the review. That helps work already in progress finish sooner. It also means a steady stream of deeper runs can keep new requests waiting. This trade-off matters only when runs compete for capacity.
 
 ## Chats go ahead of everything
 
-A planning chat with an agent runs the same way as a task, as a run a host
-claims. Chat runs have a fixed priority of 1000, well above the depth of any
-station on a realistic line, so they are offered before any task run.
-
-In a chat a person is typing and waiting for a reply, while a task run works
-while nobody watches. Putting the conversation first, as we see it, keeps the
-wait off the only run someone is sitting in front of.
+A host claims a chat run the same way it claims a task run. Chat runs have a fixed priority of 1000, higher than the station depth on a typical line. When both runs can use the next available slot, the chat normally gets it. This keeps someone waiting for a reply from having to wait for the task queue to clear.
 
 ## Replays go last
 
-A [replay](/docs/improvement/why-changes-are-replayed-on-past-tasks) runs a station's
-past tasks again to test a change before it is applied. Its runs have a
-priority of -1, below every task run and chat run, and at most 2 of a team's
-replay runs are queued or running at once. A replay answers a question about
-a change nobody has made yet, while a task run moves work someone is waiting
-for. As we see it, a replay should use spare room and never take a runner from
-that work.
+A [replay](/docs/improvement/why-changes-are-replayed-on-past-tasks) tests a change against past tasks. Replay runs and [search](/docs/improvement/why-a-search-holds-tasks-out) agent runs have priority `-1`, below task and chat runs.
 
-A [search](/docs/improvement/why-a-search-holds-tasks-out) is placed the same
-way. Its agent's runs and its replay runs have a priority of -1. Its replay
-runs keep to the search's own limit, from 1 to 10 at once as the person who
-started it chose, and do not count in the team's 2.
+The concurrency limit depends on how the replay started.
+
+- Outside a search, a team can have up to two replay runs queued or running at once.
+- Each search has its own limit of 1 to 10 concurrent replays, chosen when the search starts. Those replays don’t count toward the team’s limit of two.
 
 ## Station order is only for people
 

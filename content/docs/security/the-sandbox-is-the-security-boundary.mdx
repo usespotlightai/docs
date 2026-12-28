@@ -45,12 +45,9 @@ blocks.
 
 ## Keeping secrets out of the sandbox
 
-An agent's tools need credentials: an API key for an MCP server, a harness key
-for the harness itself. The obvious way to give them is to put them in the
-sandbox's environment. Spotlight does not, because anything in the sandbox can
-be read by the agent, and so by anything that talks the agent into reading it.
+A process in the sandbox can read its environment. A tool that needs to authenticate an API request can often do so without reading the credential itself.
 
-Instead the sandbox gets a stand-in. An MCP server whose environment names the
+By default, the sandbox gets a stand-in. An MCP server whose environment names the
 workspace secret `LINEAR_API_KEY` sees `spotlight-egress:LINEAR_API_KEY` where
 the value would be. Egress, which is outside the sandbox, keeps the real value
 for the length of the run. When a request leaves for a host the secret is bound
@@ -68,22 +65,18 @@ else contains nothing egress injected, and so does a request to the bound host
 that doesn't name the secret, such as a script the agent runs.
 
 Some credentials must be in the sandbox, such as a key that signs a token for
-a test server. A secret with `sandbox = "env"` is the one exception: a harness
-profile's `env` gives its runs the real value as an environment variable. The
+a test server. For a secret with `sandbox = "env"`, a harness profile’s `env` can supply the actual value as an environment variable. The
 agent and every process in the sandbox can read it, and it needs no egress.
 Spotlight puts the stand-in in place of the value in what the run records, but
 not in files or commits. Give such a secret only a credential made for this,
 with the smallest access. See
 [Give a run a secret as an environment variable](/docs/security/give-a-run-a-secret-as-an-environment-variable).
 
-The stand-in only names a secret; it isn't a password. Everything in the
-sandbox can read the MCP server's environment, so anything there can still
-write the stand-in and have the secret used for its host. What the binding
-and the stand-in together prevent is the value leaving the sandbox's reach and
-being sent anywhere else.
+Check [harness credentials](/docs/hosts/give-sandboxes-your-harness-keys) separately. For example, an OpenCode Zen key enters the sandbox directly, and Cursor obtains a short-lived token that the agent can read.
 
-The values also stay out of reach while they travel to egress. Spotlight
-stores every value, encrypted, and seals each one to a key egress made, for
+Any process in the sandbox can use an available stand-in to authenticate requests to the bound host. Restrict the credential’s permissions even when egress keeps its value outside the sandbox.
+
+For workspace secrets delivered through egress, Spotlight encrypts each value at rest and seals it to a key that egress generates for
 that run or, on a shared egress, when the egress process started, so only that
 egress can open it. The
 [`spotlight_secret`](/docs/reference/terraform/secret) reference and [Give an MCP server a secret](/docs/security/give-an-mcp-server-a-secret) have the details.
@@ -147,22 +140,12 @@ degree. See [MCP servers](/docs/reference/terraform/integration#mcp-servers).
 
 ## The host decides where its keys may go
 
-Harness keys, such as an Anthropic or OpenAI key, reach egress in two ways: the
-workspace holds them as secrets, or whoever runs a host keeps them on it. Both
-stay out of the sandbox the same way, as stand-ins, and egress injects each
-one into requests to its model provider's API.
+For supported harness keys, egress replaces a stand-in with the real key only on requests to the configured provider. The destination depends on where you store the key.
 
-A key the workspace holds is a secret like any other. Its binding, which a
-workspace admin sets, names the host it may go to.
+- **Workspace secret.** The secret’s binding specifies which host can receive it.
+- **Host configuration.** The host has its own table of provider destinations. The control plane can’t redirect an operator’s key to a different host.
 
-For a key the host keeps, which key may go to which host is the host's own
-table, and the control plane has no say in it. A design that let the control
-plane declare it was rejected after an audit: a compromised control plane
-could then aim an operator's key at any host it liked. A host adds its keys
-only to requests to the destinations it knows, and only in place of the exact
-stand-in. When the host has a key for a provider's host, egress injects no
-workspace secret there, so on that machine the operator's key is the one
-used. [Give hosts your harness keys](/docs/hosts/give-sandboxes-your-harness-keys) covers setting them.
+If the host supplies a key for a provider, egress skips workspace secrets for that destination. See [Give hosts your harness keys](/docs/hosts/give-sandboxes-your-harness-keys) for setup and exceptions.
 
 ## Two users inside the sandbox
 
