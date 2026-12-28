@@ -1,0 +1,123 @@
+---
+type: how-to
+icon: SquarePen
+title: Tag an agent
+description: Ask a named agent in Slack, on GitHub, through another integration or on a task, and correct what it answered.
+---
+
+Write `@Juno` or `ask Juno`, with the name of your agent. In Slack and on
+GitHub, mention the Spotlight app first. Case does not matter.
+A name in code or in an email address does not count. Only members of the
+agent's team can ask it.
+
+When you tag two agents, both answer once. The one you name first does the work,
+and the other adds what is missing. An agent never wakes another agent.
+
+## In Slack
+
+You need [a Slack app for your team](/docs/integrations/ask-spotlight-in-slack).
+
+<Steps>
+<Step>
+
+Mention the app and the agent in a channel, as in
+`@spotlight ask Juno why retries fail`. The answer comes in the thread and starts
+with the agent's name.
+
+</Step>
+<Step>
+
+To ask more, reply in the thread without a tag. The agent that answered last
+answers again.
+
+</Step>
+<Step>
+
+To ask another agent, tag it in the thread, as in `@Milo what do you think?`.
+
+</Step>
+</Steps>
+
+If you name no agent in your first message, the team's oldest agent answers. Each
+thread is a thread of the agent's team chat in Spotlight, so the whole team can
+read it.
+
+## On GitHub
+
+Mention the Spotlight app and the agent in a comment on a pull request or an
+issue:
+
+```text
+@spotlight ask Juno why this test is flaky
+```
+
+The agent answers in a comment that starts with its name. To ask more, mention the
+app again. If you name no agent:
+
+- On a pull request, the mention
+  [requests a review](/docs/integrations/review-pull-requests#request-a-review-by-mention).
+- On an issue, the oldest agent of the team answers. This works when exactly one
+  team has a line with that repository.
+
+Spotlight answers only accounts it knows. If you get no answer, sign in to
+Spotlight with GitHub or link your GitHub account. On a self-hosted Spotlight,
+[let the App hear issues](/docs/integrations/connect-github#let-the-app-hear-issues).
+
+## In Linear and other services
+
+When a Linear issue has a task, tag the agent in a comment on the issue, as in
+`@Juno can you check this?`. The agent answers in a comment that starts with its
+name. The task keeps waiting for its answer. The same works in the Slack thread
+of a task's question.
+
+This needs the comment's author to be a member of the team, with the same email
+address in both places. Other comments answer the task's question. In your own
+integration, bind [`task.agent-replied`](/docs/reference/terraform/integration)
+to post what the agent says. Start the text with the agent's name and add
+nothing after the words, so that Spotlight ignores its own comment when your
+service sends it back. Also leave out your own app's comments with
+`webhook.ignoreWhen`.
+
+A tag starts a chat in every integration whose events
+[start a chat](/docs/reference/terraform/integration#raise) with `opens.chat`. For
+Linear, write an integration that starts a chat from a new comment. The agent
+then answers through the integration's `chat.replied` binding.
+
+To let an agent read and change Linear issues, add your team's Linear integration
+to the agent's tools. This needs no event.
+
+## On a task
+
+Tag an agent in your answer to a task's question, as in
+`@Juno can you check this?`. The agent reads the task and answers there. Ask it
+to take the task to have it answer later questions first.
+
+The task shows "Juno is working on this" until the agent replies.
+
+A tag works in your answer, not in the task's description.
+
+## In a chat
+
+A chat belongs to one agent. A tag for another agent does nothing there. Ask
+that agent in its own chat.
+
+## Let an agent answer first
+
+An agent that starts a task, or takes one, gets the task's questions before
+people do. It has 15 minutes:
+
+- If it knows the answer, it answers, and the task goes on.
+- If a person must decide, it passes the question on with what it recommends.
+- If it does not answer in time, the question goes to the inbox as usual.
+
+## Correct an answer
+
+If an agent answered a task wrongly, select **Correct** beside its answer and
+write the right one. The task gets your words and goes on. It is not put on
+hold, and the agent hears of the correction. You can correct an answer until the
+task is completed.
+
+## Related
+
+- [Agents on your team](/docs/agents/agents-on-your-team)
+- [Answer the inbox](/docs/inbox/answer-the-inbox)

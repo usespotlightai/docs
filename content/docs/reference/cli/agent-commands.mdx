@@ -17,6 +17,7 @@ spotlight history --station <key> [--line <key>] [--fingerprint <fp>] [--outcome
 spotlight recall "<words>" | <key>
 spotlight remember --body <text> [--path <path>]... [--scope <scope>]
 spotlight forget <key> --because <text>
+spotlight artifact publish <file> [--title <text>]
 spotlight hook post-tool-use
 spotlight candidate --name <name> --hypothesis <text | @file> <station.json | ->
 spotlight cause --task <task> --cause config|task|judge|check|infra --evidence <text | @file> [--suggestion <text | @file>]
@@ -472,6 +473,44 @@ On success it prints `Proposed to forget <key>: <body>`, then one of:
 
 ```bash
 spotlight forget delivery/uploads-retry --because "The uploads queue was removed in October."
+```
+
+## spotlight artifact
+
+Publishes files that people keep, as
+[artifacts](/docs/agents/share-an-artifact). Only a named agent can publish, in
+its chats.
+
+### spotlight artifact publish
+
+```text
+spotlight artifact publish <file> [--title <text>]
+```
+
+Publishes a file of at most 25 MiB. The same title in the same chat adds a
+version.
+
+| Flag | Required | Description |
+| --- | --- | --- |
+| `--title` | no | The name people see. Without it, the name of the file. |
+
+Spotlight shows web pages, Markdown, text and images. People download other
+files. A web page must hold its styles, scripts and images in its one file,
+because it has no network.
+
+On success it prints `Published <title>, version <n>.`, then one of:
+
+- `The team can open it.`
+- `Only the person in this chat can open it, until they share it with the team.`
+
+| Message | Cause |
+| --- | --- |
+| `name one file to publish` | No file, or more than one. The usage follows. |
+| `You can’t publish an artifact here: only an agent of the team can publish.` | The run is not in a chat of a named agent. |
+| `You can’t publish an artifact here: an event from outside the team started this run.` | Text from outside the team woke the agent. |
+
+```bash
+spotlight artifact publish report.html --title "Flaky tests in December"
 ```
 
 ## spotlight hook post-tool-use

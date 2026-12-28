@@ -91,6 +91,7 @@ Every resource representation has these fields besides its own.
 | --- | --- | --- |
 | `workspace` | slug | `acme` |
 | `team` | key | `core` |
+| `agent` | `<team key>/<key>` | `core/juno` |
 | `line` | `<team key>/<key>` | `core/delivery` |
 | `skill` | `<team key>/<key>` | `core/grafana` |
 | `memory-set` | `<team key>`, `<team key>/<line key>` or `<team key>/<line key>/<station key>` | `core/delivery/implementation` |
@@ -168,6 +169,7 @@ All paths are under `/api/v1/resources`.
 | --- | --- | --- | --- | --- |
 | `workspace` | none | `POST /workspaces` | `/workspaces/{id}` | `/workspaces/import`, `/workspaces` |
 | `team` | workspace | `POST /workspaces/{workspaceId}/teams` | `/teams/{id}` | `/workspaces/{workspaceId}/teams` |
+| `agent` | team | `POST /teams/{teamId}/agents` | `/agents/{id}` | `/workspaces/{workspaceId}/agents` |
 | `line` | team | `POST /teams/{teamId}/lines` | `/lines/{id}` | `/workspaces/{workspaceId}/lines` |
 | `skill` | team | `POST /teams/{teamId}/skills` | `/skills/{id}` | `/workspaces/{workspaceId}/skills` |
 | `memory-set` | team | `POST /teams/{teamId}/memory-sets` | `/memory-sets/{id}` | `/workspaces/{workspaceId}/memory-sets` |
@@ -200,6 +202,7 @@ Each kind's fields are on its own page:
 | --- | --- |
 | `workspace` | [`spotlight_workspace`](/docs/reference/terraform/workspace) |
 | `team` | [`spotlight_team`](/docs/reference/terraform/team) |
+| `agent` | [`spotlight_agent`](/docs/reference/terraform/agent) |
 | `line` | [`spotlight_line`](/docs/reference/terraform/line) |
 | `skill` | [`spotlight_skill`](/docs/reference/terraform/skill) |
 | `memory-set` | [`spotlight_memories`](/docs/reference/terraform/memories) |
@@ -230,10 +233,11 @@ The export's files are ordered by path and are the same on every export:
 | `terraform.tf` | The `required_providers` block. |
 | `imports.tf` | An `import` block for every resource, in the order the resources depend on one another. |
 | `workspace.tf`, `secrets.tf`, `runners.tf` | The workspace and its OIDC trusts; the secrets; runner trusts, egresses, runner pools and the workspace's runners. |
-| `team-<team>.tf`, `line-<team>-<line>.tf`, `integration-<team>-<integration>.tf` | One file for each team, line and integration. |
+| `team-<team>.tf`, `line-<team>-<line>.tf`, `integration-<team>-<integration>.tf` | One file for each team, with its agents, and one for each line and integration. |
 | `skills-<team>.tf`, `memories-<team>.tf`, `hooks-<team>.tf`, `profiles-<team>.tf` | A team's skills, memory sets, hooks and harness profiles. |
 | `variables.tf` | A sensitive variable for each value Spotlight never returns, such as the values of secrets that Terraform sets, runner pool tokens and egress tokens. A secret whose value is set outside Terraform is exported without `value_wo` and `value_wo_version`. |
 | `prompts/<team>/<line>/<station>.md` | Each station prompt, read with `file()`. |
+| `agents/<team>/<agent>.md` | Each agent prompt, read with `file()`. |
 | `skills/<team>/<key>/<path>` | Each skill file, read with `file()`. |
 | `memory/<team>/<name>.md`, `memory/<team>/<line>/<name>.md`, `memory/<team>/<line>/<station>/<name>.md` | Each memory file, read with `file()`. |
 | `.gitignore` | `.terraform/`, state files and `*.tfvars`. |
@@ -242,7 +246,7 @@ Workspace tokens are not exported.
 
 The `hcl` string contains, in order, any variable the resource reads, an `import`
 block that imports it, and the resource. `files` contains the prompt, skill and memory
-files it reads. `collection` is one of `workspaces`, `teams`, `lines`, `skills`, `memory-sets`,
+files it reads. `collection` is one of `workspaces`, `teams`, `agents`, `lines`, `skills`, `memory-sets`,
 `harness-profiles`, `integrations`, `hooks`, `secrets`, `oidc-trusts`,
 `runner-trusts`, `runner-pools`, `egresses` or `workspace-runners`.
 
