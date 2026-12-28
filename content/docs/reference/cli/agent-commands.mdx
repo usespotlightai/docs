@@ -2,12 +2,10 @@
 type: reference
 icon: BookText
 title: Agent commands
-description: The spotlight commands an agent runs inside its sandbox to hand a task over, reply to a review comment, read a trace or a station's history, recall team memories and propose to remember or forget them, see memories about the paths it uses, propose a search candidate, record why a stalled search's tasks fail, check a maintenance task's new check against history, and find, read and use tools.
+description: Commands available to an agent inside a Spotlight run, including arguments, output, and errors.
 ---
 
-An agent runs these commands from anywhere in its sandbox. Each one talks to
-a server the runner starts on the loopback interface for that run. They work
-only inside a Spotlight run.
+These commands work only during a Spotlight run. The agent can call them from any directory in its sandbox. Each command connects to a server the runner starts on the loopback interface for that run.
 
 ```text
 spotlight handover --next <where> [--note <text>] [--suggest done] [--attach <file>]...
@@ -37,7 +35,7 @@ In a [search's](/docs/reference/app/searches#the-searchs-agent-run) agent run,
 
 The tools Spotlight itself adds are listed in
 [Built-in tools and skills](/docs/reference/built-ins/built-in-tools-and-skills).
-[Why agents talk back through a command line](/docs/agents/agents-talk-back-through-a-command-line)
+[Why agents use the Spotlight CLI](/docs/agents/agents-talk-back-through-a-command-line)
 gives the reasons.
 
 ## Environment
@@ -532,10 +530,7 @@ The team remembers this about `api/src/uploads/retry.ts`, which you just used:
 - **delivery/uploads-retry**: Uploads retry in the request, not from a queue.
 ```
 
-It shows each memory at most once in a run, and at most 5 at a time; the rest come at the agent's next prompt. It never
-shows a memory that the briefing lists, or one that was learned at another line
-or station. It counts each memory it shows as used by the run. On any error it
-prints nothing, so the tool call goes on.
+Each run sees a memory at most once. The command shows up to 5 memories at a time and saves the rest for the agent’s next prompt. It excludes memories already in the briefing and those learned on other lines or at other stations. Each displayed memory counts as used. If the command encounters an error, it prints nothing and the tool call continues.
 
 Every other harness, Codex included, gets the same text at the start of its
 next prompt, from the tool calls it reported.
@@ -587,7 +582,7 @@ try at most three times as many as it may propose.
 | `this run cannot propose a candidate: only a search's runs do` | The run is not a search's. |
 | `A search may change only the station's prompt, harness, model, effort, profile, skills, tools, decisions, memories, description; keep <field> as the search's starting config has it` | At `station.<field>`: the block changes another field. |
 | `name cannot be reserved name seed` | At `name`: the name is `seed`, which names the live config the search started from. |
-| `This search has a candidate named <name> already; name it otherwise` | Another iteration took the name. |
+| `A candidate named <name> already exists in this search. Choose another name` | Another iteration took the name. |
 | `This search iteration has proposed its <n> candidates, or tried to too often; end the run` | The iteration may propose no more. |
 | `This search iteration looks into why the search stalled, so it proposes no candidates; record a cause for each failing task with spotlight cause` | The run is a [reflection's](/docs/reference/app/searches#reflections). |
 | `This run is no longer the active run of the search` | The search stopped, or moved on from this iteration. |
@@ -656,7 +651,7 @@ spotlight cause --task a17c4e02-9b3d-4f61-8e5a-0c2d7b9f4a13 --cause judge --evid
 Commands for a run on a [maintenance task](/docs/reference/glossary#maintenance-task):
 a task that fixes the cause of a [pattern](/docs/reference/glossary#pattern)
 of corrections. See
-[Fix the mistakes people keep correcting](/docs/maintenance/fix-the-mistakes-people-keep-correcting).
+[Fix recurring mistakes](/docs/maintenance/fix-the-mistakes-people-keep-correcting).
 
 ### spotlight maintenance check
 

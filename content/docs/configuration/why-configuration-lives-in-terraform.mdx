@@ -2,15 +2,10 @@
 type: concept
 icon: Lightbulb
 title: Why configuration lives in Terraform
-description: Why Spotlight's lines, stations, secrets and pools are written through Terraform or the resource API and only shown in the web app, what stays writable there, and what the choice costs.
+description: Why your team reviews configuration changes in code and uses the web app to inspect the live settings.
 ---
 
-Spotlight's web app shows a team's configuration and never changes it. Lines
-and their stations, prompts, skills, integrations, hooks, harness profiles,
-secrets, pools and trusts are all written through Spotlight's resource API,
-and in practice through the Terraform provider that sits on top of it. The
-Station page shows a station's harness, model and prompt, but has nothing to
-edit them with.
+You can inspect a station’s harness, model, and prompt in the web app. To change them, update the team’s configuration through the resource API, usually with the Terraform provider. The same applies to lines, stations, skills, integrations, hooks, harness profiles, secrets, pools, and trusts.
 
 The work itself stays fully writable in the app: creating and moving tasks,
 answering the inbox, approving tool calls, chatting with the agent,
@@ -19,11 +14,7 @@ creating a workspace, inviting people, changing their roles.
 
 ## One source of truth
 
-The main reason is that configuration should live in one place. If both a
-Terraform file and a settings form can change a station's prompt, then one of
-them is wrong as soon as someone uses the other. Either Terraform overwrites a
-change someone made in the app, or the app has a change the repository does
-not know about, and the next person to read the repository is misled.
+Imagine changing a prompt in a settings form while the repository still contains the previous version. The next Terraform apply could undo the edit. Even before that happens, a teammate reading the repository would see the wrong prompt. Keeping a single place to make changes avoids both problems.
 
 With the app read-only for configuration, there is nothing to reconcile. What
 is in the team's Terraform is what Spotlight runs, and the repository stays the
@@ -60,7 +51,7 @@ changing it to the one place where changes are reviewed.
 
 A few things do not fit Terraform, and are done with clicks instead.
 
-Connecting GitHub installs Spotlight's GitHub App on an organisation, which
+Connecting GitHub installs Spotlight's GitHub App on an organization, which
 happens on GitHub's side, in a browser, as someone allowed to install apps
 there. Connecting an integration over OAuth works the same way: a person
 signs in to the other service and grants access. Neither is something a
@@ -102,7 +93,7 @@ module with each station's prompt as a file of its own and import blocks that
 adopt the resources Spotlight already has. It adapts that to the team's code
 and tools, and opens it as a pull request, so the team's first Terraform
 describes what is already running.
-[Let your agent write your team's first Terraform](/docs/configuration/let-the-agent-write-your-first-terraform)
+[Draft your first Terraform configuration with an agent](/docs/configuration/let-the-agent-write-your-first-terraform)
 walks through it, and [Manage Spotlight with Terraform](/docs/configuration/manage-spotlight-with-terraform)
 covers the export on its own.
 

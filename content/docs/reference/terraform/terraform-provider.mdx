@@ -2,15 +2,12 @@
 type: reference
 icon: BookText
 title: Provider
-description: The usespotlightai/spotlight provider's configuration, resources, data sources, list resources, import ids and Terraform version needs.
+description: How provider resources map to API kinds and how Terraform attribute names differ from API fields.
 ---
 
-The provider manages a workspace's configuration through the
-[resource API](/docs/reference/api/resource-api). Each resource maps to one API
-kind, and its attributes are the kind's fields in snake case, as `passesTo`
-is `passes_to`. The fields are described on each kind's page, which names any
-other difference; the provider's own generated documentation lists every
-attribute.
+The provider manages workspace configuration through the [resource API](/docs/reference/api/resource-api). Each Terraform resource maps to one API kind. Attribute names use snake case, so `passesTo` becomes `passes_to`.
+
+Each resource page describes its fields and any other differences. The provider’s generated documentation lists every attribute.
 
 ## Source
 
@@ -47,7 +44,7 @@ uses the login that `spotlight login` keeps.
 | --- | --- | --- |
 | A stored workspace token | `token`, else `SPOTLIGHT_API_TOKEN` | only within its workspace, as its scopes allow |
 | An OIDC trust | `oidc.trust`, else `SPOTLIGHT_OIDC_TRUST` | only within its workspace, as the trust's scopes allow |
-| A login | [`spotlight login`](/docs/reference/cli/spotlight-command#spotlight-login) | as the person who logged in, with their role in each workspace |
+| A login | [`spotlight login`](/docs/reference/cli/spotlight-command#spotlight-login) | as the person who signed in, with their role in each workspace |
 
 - A token and a trust are exclusive. With both, configuration fails with
   `Both a token and an OIDC trust`.
@@ -217,11 +214,7 @@ warns. The same applies to an egress created without `token`, in the
 
 ## Plan-time expression checks
 
-During `terraform plan`, the provider sends each CEL expression in a
-`spotlight_integration` `definition` and in a `spotlight_hook` (`when` and the
-templated strings in `steps`) to `POST /api/v1/expressions/check`. An expression
-that does not check fails the plan, on the attribute that contains it. The token
-needs the `plan` scope.
+During `terraform plan`, the provider calls `POST /api/v1/expressions/check` for each CEL expression in a `spotlight_integration` definition and in a `spotlight_hook`. For hooks, this covers `when` and templated strings in `steps`. An invalid expression fails the plan at the attribute that contains it. The token must have the `plan` scope.
 
 In HCL, an expression in an integration's `definition` or a hook's `steps` is
 written `$${{ ... }}`, Terraform's escape for a literal `${{ ... }}`. A hook's

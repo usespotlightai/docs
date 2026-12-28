@@ -2,16 +2,12 @@
 type: reference
 icon: BookText
 title: Install script
-description: The arguments and variables install.sh reads, the steps it takes in order and the messages it prints.
+description: How the installation script selects and installs the Spotlight binary and passes arguments to host setup.
 ---
 
-Spotlight serves a POSIX shell script at `/api/install.sh` on the Spotlight
-address. It needs no sign-in. It installs the `spotlight` binary. With
-arguments, it then runs
-[`spotlight host init`](/docs/reference/cli/spotlight-command#spotlight-host-init)
-with them. Without arguments, it then prints the next steps. See [Install a host](/docs/hosts/run-a-host).
-On a [self-hosted Spotlight](/docs/reference/glossary#spotlight-address), use
-your deployment's address in place of `app.usespotlight.tech`.
+Spotlight serves a POSIX shell script at `/api/install.sh` without requiring sign-in. The script installs `spotlight`. If you supply arguments, it passes them to [`spotlight host init`](/docs/reference/cli/spotlight-command#spotlight-host-init). Otherwise, it prints the next steps.
+
+See [Install a host](/docs/hosts/run-a-host). For [self-hosted Spotlight](/docs/reference/glossary#spotlight-address), replace `app.usespotlight.tech` with your deployment’s address.
 
 ```bash
 curl -fsSL https://app.usespotlight.tech/api/install.sh | sh
@@ -75,12 +71,11 @@ The script stops at the first failure. Each failure listed under
 | 6 | With arguments, runs `<bin dir>/spotlight host init --url <spotlight address>` with them. `init` asks its questions on the terminal, so they work when the script comes from a pipe. Without arguments, adds three next steps: `spotlight`, to see what is set up on this computer; `spotlight login --url <spotlight address>` and `spotlight ssh setup`, to open tasks in VS Code or Cursor; and `spotlight host init --url <spotlight address>`, to run agents on this computer. |
 | 7 | Prints the next steps. |
 
-With arguments, the script exits with the exit code of `spotlight host init`.
-Without arguments, it exits `0`.
+With arguments, the script returns the exit code from `spotlight host init`. Without arguments, it returns `0`.
 
 ## Messages
 
-Each failure prints `Sorry, the install stopped:` and the message to standard
+Each failure prints `Installation failed:` and the message to standard
 error.
 
 | Message | Cause |

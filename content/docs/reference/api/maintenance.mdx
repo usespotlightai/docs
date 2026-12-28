@@ -2,15 +2,10 @@
 type: reference
 icon: BookText
 title: Maintenance API
-description: The endpoints behind the Insights Patterns tab and a maintenance task, to read, file and dismiss patterns of corrections, and the two a maintenance task's run calls, with their fields and errors.
+description: Endpoints for listing, filing, and dismissing patterns of repeated corrections.
 ---
 
-These endpoints read the [patterns](/docs/reference/glossary#pattern) of
-corrections on a team's lines, and file or dismiss them, as the
-[Patterns tab](/docs/reference/app/insights#patterns) does. They answer JSON,
-and errors are `application/problem+json` as on the
-[resource API](/docs/reference/api/resource-api#errors). See
-[How maintenance works](/docs/maintenance/how-maintenance-works).
+These endpoints provide the same operations as the [Patterns tab](/docs/reference/app/insights#patterns). You can read [patterns](/docs/reference/glossary#pattern) across a team’s lines, file them, or dismiss them. Responses use JSON. Errors use [`application/problem+json`](/docs/reference/api/resource-api#errors). See [How maintenance works](/docs/maintenance/how-maintenance-works).
 
 | Method and path | Returns |
 | --- | --- |
@@ -92,13 +87,11 @@ Both take no body, and act only on a pattern in the `surfaced` state.
 | `station` | Starts a search of the station with the most of its corrections, requested by the caller. The pattern becomes `fixing`. |
 | `process` | Proposes a team memory from its newest correction that cites a person's message. Spotlight writes it into a [memory pull request](/docs/reference/app/tasks-runs-and-the-inbox#proposed-memories). The pattern becomes `fixing`. |
 
-Dismissing sets the pattern to `dismissed` for 90 days. It surfaces again
-after that once it is ready, or sooner when it gets twice the corrections that
-make it ready.
+Dismissing a pattern sets its status to `dismissed` for 90 days. After that, it reappears when it meets the readiness threshold. It can reappear sooner if it reaches twice the required number of corrections.
 
 | Status | Message | Cause |
 | --- | --- | --- |
-| `404` | `No team <teamId> for this caller.` | The caller cannot see the team. |
+| `404` | `Team <teamId> not found or inaccessible.` | The caller cannot see the team. |
 | `404` | `No correction pattern <patternId> on this team.` | No such pattern on the team. |
 | `409` | `The line already has <n> open maintenance tasks. Finish one first, or raise maintenance.max_open.` | Every slot on the line is taken. |
 | `409` | `The pattern cannot be filed: <reason>.` | The pattern cannot be routed, as in `the line has no work station to file it at` or `a memory cites a person’s message, and none of its corrections is one`, or the station search was refused. |

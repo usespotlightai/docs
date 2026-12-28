@@ -2,16 +2,12 @@
 type: concept
 icon: Lightbulb
 title: Pools, trusts and tokens
-description: The credentials that let a machine or a pipeline act in a Spotlight workspace, what each one can do, what it costs if it leaks, and why Spotlight has several kinds instead of one.
+description: Compare the credentials that runners and CI jobs use, who stores them, and what happens if one leaks.
 ---
 
-People reach a Spotlight workspace by signing in: in the web app, or at a
-terminal with [`spotlight login`](/docs/administration/log-in-from-the-command-line),
-which lets the `spotlight` command and the Terraform provider act as that
-person, with their role. Everything else that acts in
-it, a machine running agents or a pipeline applying Terraform, needs a
-credential of its own. Spotlight has seven kinds, and they differ in who stores
-them, how long they last, and what can be done with one that is stolen.
+When you sign in on the web or run [`spotlight login`](/docs/administration/log-in-from-the-command-line), your workspace role determines what you can do. The CLI and Terraform provider inherit your permissions when they use that sign-in.
+
+Machines that run agents and pipelines that apply Terraform need their own credentials. Spotlight supports seven kinds. They differ in who stores them, how long they last, and what someone could do with a stolen credential.
 
 The seven split into two families. Pool tokens, runner trusts, one-run
 credentials, egress tokens and run proxy credentials let machines do work: claim
@@ -42,11 +38,7 @@ Like any stored secret, it sits in a file on the host until someone rotates it,
 and anyone who copies it can claim the pool's runs from anywhere. [Create a pull
 pool and get its token](/docs/hosts/create-a-pull-pool) sets one up.
 
-A push pool turns this around. Spotlight has no token for it; it calls the
-pool's provisioning endpoint for each run, signs every call with a secret the
-pool was given, and hands the sandbox it starts a credential for that one run.
-The endpoint has to be HTTPS in production, because the call carries that
-credential.
+A push pool works in the opposite direction. Spotlight calls the pool’s provisioning endpoint for each run and signs the call with the pool’s shared secret. The call carries a credential valid for that run alone, so production endpoints must use HTTPS. Push pools don’t have pool tokens.
 
 ### Runner trusts: nothing stored at all
 

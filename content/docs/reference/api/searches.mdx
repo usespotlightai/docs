@@ -2,16 +2,12 @@
 type: reference
 icon: BookText
 title: Search agent API
-description: The two endpoints a search's agent calls from inside its run, to propose a candidate config and to record why a stalled search's tasks fail, with their bodies and errors.
+description: What triggers a station search and which operations the API supports.
 ---
 
-Spotlight starts [searches](/docs/reference/app/searches) itself, from the
-line's [search policy](/docs/reference/terraform/line#search-fields), or
-when a chat that improves a station calls the
-[`test-station-change`](/docs/reference/built-ins/built-in-tools-and-skills#test-station-change)
-tool, and picks a candidate when a search finishes. No endpoint starts, stops
-or reads a search, or picks a candidate. See
-[How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station).
+Spotlight starts [searches](/docs/reference/app/searches) according to the line’s [search policy](/docs/reference/terraform/line#search-fields) or when a station improvement chat calls [`test-station-change`](/docs/reference/built-ins/built-in-tools-and-skills#test-station-change). Spotlight selects a candidate when the search finishes.
+
+There’s no API endpoint to start, stop, or read a search or to select a candidate. See [How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station).
 
 A search's agent calls the two endpoints below from inside its run. Only the
 runner with the lease on the run may call them, with its runner token; any
@@ -36,10 +32,7 @@ Spotlight replays the candidate on the search's searched tasks at once.
 | `hypothesis` | string | What the candidate is expected to improve, and why. |
 | `station` | object | The station block, as the line stores it, changed only where a search may change it. |
 
-It answers `{ "candidateId", "name", "replayId" }`, `replayId` being its replay
-on the searched tasks. Proposing the same name again from the same run answers
-with the candidate it proposed. A rejected proposal does not count as one of
-the iteration's candidates, but the run may only try so often.
+The response contains `{ "candidateId", "name", "replayId" }`. The `replayId` identifies the replay on the search tasks. Reusing the same name within a run returns the existing candidate. Rejected proposals don’t count toward the iteration’s candidate limit, but the run still has a limit on attempts.
 
 | Status | Cause |
 | --- | --- |

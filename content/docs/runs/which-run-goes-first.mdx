@@ -2,14 +2,10 @@
 type: concept
 icon: Lightbulb
 title: Which run goes first
-description: How Spotlight orders the runs waiting in a workspace, why a station's place in the line's graph matters and its position on the board does not, and what else decides where and when a run starts.
+description: How Spotlight chooses between queued runs when a host has capacity.
 ---
 
-At any moment a workspace can have more runs waiting than there are sandboxes
-to run them. A busy morning might queue a triage run for a new request, an
-implementation run for a task that has passed spec, and a chat someone
-started on the Agent page. When a host has room for one more, Spotlight has to
-choose, and what it chooses by is less obvious than the board makes it look.
+Imagine a triage request, an implementation task, and a chat from the Agent page all waiting for the same host. Only one slot opens up. The board shows where the tasks are in their workflows, but that alone doesn’t tell you which run will start next.
 
 ## Priority comes from the line's shape
 
@@ -93,7 +89,7 @@ describes that side).
 
 Priority only orders the runs a particular host could claim. Before it is
 compared, the waiting runs are narrowed to those the requesting host can serve: its
-placement must match the run's (see [Send a line's work to particular runners](/docs/hosts/place-work-on-particular-runners)), its image must
+placement must match the run's (see [Choose runners for a line or station](/docs/hosts/place-work-on-particular-runners)), its image must
 include the run's harness, and it must have room. How a run that was requeued
 or lost returns to the queue is in [Tasks, runs and the
 inbox](/docs/reference/app/tasks-runs-and-the-inbox).
@@ -105,12 +101,10 @@ the work is ([Why a sandbox belongs to one
 task](/docs/hosts/why-a-sandbox-belongs-to-one-task#what-keeps-a-sandbox-up)
 explains the sandbox's lifetime).
 
-So a lower-priority run can start first if the only host with room is one the
-higher-priority run cannot use. Capacity sets the pace: each host runs as many
-sandboxes at once as it is configured for, counting sandboxes that wait idle
-for their task's next run, and a pool can cap how many of its
-runs are running at once. A pool that is full is offered nothing until a run
-ends or a sandbox goes.
+A lower-priority run can start first if the only available host can’t serve the higher-priority run. Two capacity limits affect that choice.
+
+- **Host capacity** counts concurrent sandboxes, including idle ones waiting for a task’s next run.
+- **Pool capacity** can limit simultaneous runs. A full pool receives no new work until a run ends or a sandbox frees up.
 
 Push pools, which Spotlight calls to start a sandbox for each run, are served
 in the same priority order. A push pool that names no egress is not offered

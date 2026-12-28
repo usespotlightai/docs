@@ -2,21 +2,16 @@
 type: reference
 icon: BookText
 title: Workspace tokens
-description: The fields and scopes of a workspace token, its value and header, and who may issue and revoke one.
+description: How workspace tokens authenticate API and Terraform requests and limit access by scope.
 ---
 
-A workspace token is a bearer credential that acts inside one workspace,
-within its scopes, for the resource API and the Terraform provider. It is
-issued through the resource API, which the web app's
-[API access page](/docs/reference/app/web-app#workspace-pages) calls. It has no
-Terraform resource and is not part of an export.
+A workspace token is a bearer credential for one workspace. Its scopes determine what it can do through the resource API and Terraform provider. The [API access page](/docs/reference/app/web-app#workspace-pages) uses the resource API to issue tokens. Tokens have no Terraform resource and don’t appear in exports.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `workspace-token` | `/api/v1/resources/workspaces/{workspaceId}/tokens` | none | `<name>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -40,15 +35,13 @@ and errors every kind shares.
 | import | `GET /api/v1/resources/workspaces/{workspaceId}/tokens/import?address=<name>` | |
 | list | `GET /api/v1/resources/workspaces/{workspaceId}/tokens` | Every token issued by a person. Tokens issued by an [OIDC trust](/docs/reference/terraform/oidc-trust) are not listed. |
 
-Issuing, updating and revoking need the `administer` permission, which only
-a workspace owner or admin has, signed in as a person. No token can issue,
-update or revoke a token. Reading, importing and listing need `read`.
+Reading, importing, and listing tokens require `read`. Issuing, updating, and revoking tokens require a signed-in workspace owner or admin with `administer`. A workspace token can’t issue, update, or revoke another token.
 
 ## Fields
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | string | required | Lowercase words joined by dashes, at most 64 characters. Immutable: an update that changes it is rejected. |
+| `name` | string | required | Up to 64 characters. Use lowercase words separated by hyphens. Immutable: an update that changes it is rejected. |
 | `scopes` | array of strings | required | At least one, each once. See [scopes](#scopes). Immutable: an update that changes it is rejected. |
 | `description` | string | `""` | At most 255 characters. The only field an update changes. |
 | `expiresAt` | string or null | `null` | An RFC 3339 time. After this time, Spotlight does not accept the token. Must be in the future. Null never expires. Immutable: an update that changes it is rejected. |

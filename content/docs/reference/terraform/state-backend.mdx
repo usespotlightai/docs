@@ -2,12 +2,10 @@
 type: reference
 icon: BookText
 title: State backend
-description: The addresses, sign-in, permissions, answers and storage of the Terraform state that Spotlight keeps through Terraform's http backend.
+description: HTTP backend settings and authentication for named Terraform states in a workspace.
 ---
 
-Spotlight keeps the Terraform state of a workspace's configuration, through
-Terraform's built-in `http` backend. Each workspace has states by name. See
-[Keep Terraform state in Spotlight](/docs/configuration/keep-terraform-state-in-spotlight).
+Spotlight stores Terraform state by name within each workspace. Terraform connects through its built-in `http` backend. For setup instructions, see [Keep Terraform state in Spotlight](/docs/configuration/keep-terraform-state-in-spotlight).
 
 | Request | Address | Permission |
 | --- | --- | --- |
@@ -78,12 +76,9 @@ releases the lock whoever holds it.
 
 ## Storage
 
-Each `POST` keeps a new version. Spotlight records the version's number, the
-state's `serial` and `lineage`, its size and MD5, and who wrote it, and keeps
-the body in the deployment's object storage. `GET` answers the latest version.
-Each state keeps its latest 100 versions: after a write, older versions and
-their bodies are deleted. Deleting the workspace deletes its states and every
-version.
+Each `POST` creates a version. Spotlight stores the body in the deployment’s object storage and records the version number, `serial`, `lineage`, size, MD5, and author. A `GET` returns the latest version.
+
+Each state retains its 100 most recent versions. After each write, Spotlight deletes older versions and their bodies. Deleting the workspace removes all its states and versions.
 
 The body is at most 64 MB.
 

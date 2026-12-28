@@ -2,28 +2,14 @@
 type: get-started
 icon: GraduationCap
 title: Start guide
-description: Give Spotlight its first task, let an AI agent work on it on your own computer, and answer the question the agent asks you.
+description: Run a coding agent on your computer, give it a task, and answer its first question.
 ---
 
-In this tutorial you give Spotlight its first piece of work and watch an AI
-agent pick it up.
+You’ll create a workspace and use your own computer to run an agent. By the end, you’ll have watched the agent work, answered its question, and closed your first task.
 
-In Spotlight, a piece of work is a task. A task moves through a series of
-steps, such as triage, then writing a spec, then building it. Spotlight calls
-the series a line and each step a station. At most stations an AI coding agent
-does the work, then passes the task on to the next station or stops to ask you a
-question.
+A **task** is one piece of work. It moves along a **line**, a workflow with steps called **stations**. At a work station, an agent can pass the task to the next station or stop to ask you a question.
 
-Spotlight keeps track of the work, and the agents run on a computer you
-provide. Here that is your own computer, which Spotlight calls a host.
-
-By the end you will have:
-
-- created a workspace
-- set up your computer so agents can run on it, with Claude Code in the
-  container image they run in
-- given a task to the first station of a line, and answered the question its
-  agent asks you
+Spotlight coordinates the work. Your computer acts as the **host** and runs Claude Code in a container.
 
 This tutorial uses Spotlight at `app.usespotlight.tech`. On a
 [self-hosted Spotlight](/docs/reference/glossary#spotlight-address), use the
@@ -31,59 +17,45 @@ deployment's address wherever this tutorial shows `app.usespotlight.tech`.
 
 ## Before you start
 
-You need:
-
-- A GitHub account. Spotlight signs you in with GitHub.
-- A Mac or Linux computer with Docker Desktop, OrbStack, Colima or Podman
-  installed and running. Spotlight runs each agent inside a container, so the
-  agent can't reach the rest of the computer.
-- An Anthropic API key or a Claude subscription, such as Pro or Max. The
-  agents in this tutorial are Claude Code, and they sign in to Claude with one
-  of them.
+- A GitHub account to sign in to Spotlight
+- A Mac or Linux computer running Docker Desktop, OrbStack, Colima, or Podman
+- An Anthropic API key or a Claude subscription such as Pro or Max to authenticate Claude Code
 
 ## Create a workspace
 
-A workspace contains everything Spotlight knows about your organisation: its
-people, its teams, and each team's lines and tasks.
+A workspace brings together your organization’s people, teams, lines, and tasks.
 
 <Steps>
 <Step>
 
-Open [app.usespotlight.tech](https://app.usespotlight.tech) and click
+Open [app.usespotlight.tech](https://app.usespotlight.tech) and select
 **Continue with GitHub**. Approve the sign-in on GitHub.
 
 </Step>
 <Step>
 
-Spotlight asks you to name the workspace. Notice that the URL field fills
-itself in from the name. Click **Continue**.
+Enter a workspace name. Spotlight fills in the URL as you type. Check the URL and select **Continue**.
 
 </Step>
 <Step>
 
-Spotlight asks for a first team, a group of people who share lines and an
-inbox. Name it and click **Create workspace**.
+Enter a name for your first team and select **Continue**. People on a team share lines and an Inbox.
+
+</Step>
+<Step>
+
+On **Tell us about you**, choose your job role. You can also say where you heard about Spotlight. Select **Create workspace**. You’ll be the workspace owner regardless of the role you chose in the survey.
 
 </Step>
 </Steps>
 
-Spotlight opens the **Inbox**. This is where anything that needs a person
-lands, such as an agent's question. It already has one item: **Set up your
-team**. Open it. It lists three steps, **Install the GitHub App**, **Connect a
-host** and **Set up configuration as code**, and none has a check mark yet.
-A host is a computer that runs agents. A harness is the AI coding tool an agent
-runs, Claude Code in this tutorial. You come back to the second step later.
+In **Inbox**, open **Set up your team**. You’ll see three unchecked items, **Install the GitHub App**, **Connect a host**, and **Set up configuration as code**. In this tutorial you’ll complete **Connect a host**.
 
-In the sidebar, under **Your teams**, expand your team, then **Lines**. The
-team already has two lines. **Delivery** takes a request from Triage through to
-Code Review, and **Review** looks over pull requests. This tutorial uses
-Delivery.
+Expand your team under **Your teams** in the sidebar, then expand **Lines**. You’ll see two lines. **Review** handles pull requests. **Delivery** takes a request from Triage through Code Review. You’ll use **Delivery** for your first task.
 
 ## Get your Claude key ready
 
-Each agent runs in a container, a sandbox, where it is not signed in to
-Claude. Spotlight keeps a key for it. Use the tab for what you pay Anthropic
-with:
+The agent runs in an isolated container called a **sandbox**. It can’t use your computer’s Claude sign-in. Choose the tab that matches your Anthropic account to prepare credentials for Claude Code, the agent program (or **harness**) you’ll use here.
 
 <Tabs items={['Anthropic API key', 'Claude subscription']}>
 <Tab value="Anthropic API key">
@@ -111,11 +83,7 @@ token. The sandbox can't use that sign-in.
 
 ## Set up your computer to run agents
 
-Spotlight hands work to a
-[pool](/docs/administration/pools-trusts-and-tokens), a group of computers
-that all prove who they are with the same secret token. The `spotlight`
-program makes a pool with only your computer in it, and builds the container
-image the agents run in, with Claude Code inside.
+The `spotlight` command sets up a [pool](/docs/administration/pools-trusts-and-tokens) with one host, your computer. Hosts in a pool use a shared token to claim work. The command also builds a container image with Claude Code installed.
 
 <Steps>
 <Step>
@@ -126,8 +94,7 @@ In a terminal, install the `spotlight` program:
 curl -fsSL https://app.usespotlight.tech/api/install.sh | sh
 ```
 
-The last lines are next steps. If one of them puts a folder on your `PATH`,
-run it.
+Read the instructions at the end of the output. If the installer gives you a command to add a directory to your `PATH`, run it now.
 
 </Step>
 <Step>
@@ -138,57 +105,42 @@ Start the set-up:
 spotlight host init
 ```
 
-The terminal shows the Spotlight dashboard, with **Log in to Spotlight** and
-the address `app.usespotlight.tech`. Press Enter. Your browser opens a page that
-asks **Approve the Spotlight CLI?**. Check that its code is the same as the
-code in the terminal, and click **Approve**.
+In the terminal dashboard, check that **Sign in to Spotlight** shows the right address, then press Enter. Your browser opens **Approve the Spotlight CLI?** Compare the browser code with the one in your terminal. Select **Approve** only if the codes match and you started the sign-in.
 
 </Step>
 <Step>
 
-The terminal shows **Set up this computer as a host**, and asks which agents
-run on it. Press Space to pick **Claude Code**, then press Enter.
-
-If it asks which workspace the host serves, pick the workspace you created.
+Under **Set up this computer as a host**, press Space to select **Claude Code**, then press Enter. If asked which workspace to use, select the one you just created.
 
 </Step>
 <Step>
 
-It asks which key Claude Code uses. Pick **Anthropic API key** or **Claude
-subscription token, from claude setup-token**, and press Enter. Paste the key
-or token, and press Enter. The terminal does not show what you paste.
-Spotlight keeps it as a secret of the workspace, and the agents never see it.
+Choose **Anthropic API key** or **Claude subscription token, from claude setup-token** and press Enter. Paste your key or token and press Enter again. The terminal hides the value as you paste it. Spotlight stores it as a workspace secret so the agent doesn’t see it.
 
 </Step>
 <Step>
 
-It asks for the pool's name, and shows your computer's name. Press Enter.
+Press Enter to use your computer’s name for the pool.
 
-It asks how many sandboxes run at once, and shows `5`. Press Enter. Five
-sandboxes let your computer run five agents at the same time. Use a lower
-number if your computer is slow, or a higher number if it has much memory. You
-can change the number later with `spotlight host config set capacity=<number>`.
+Choose how many sandboxes can run at once. Press Enter to accept `5`, or choose a smaller number if your machine has limited resources. You can change this later with `spotlight host config set capacity=<number>`.
 
 </Step>
 <Step>
 
-Press Enter to set up the host. The dashboard saves the key, makes the pool,
-then builds the image. The build takes a few minutes, and the dashboard shows
-its last line as it goes. Then it sets the program to keep running in the
-background, and shows your computer's host. Press `q` to close the dashboard.
-The host keeps running.
+Press Enter to start setup. The dashboard saves the key, creates the pool, and shows the latest line of the image build. This can take a few minutes.
 
-If it stops with `no container runtime answers`, Docker, or whichever of the
-tools above you use, isn't running. Start it and press `r` to try again.
+When your host appears, press `q` to close the dashboard. The host keeps running in the background.
+
+If you see `no container runtime answers`, start Docker or your other container runtime, then press `r` to retry.
 
 </Step>
 <Step>
 
-In Spotlight, open the workspace menu at the top of the sidebar, choose
-**Settings**, then **Runners**. This page lists the computers that run agents
-for the workspace. Within a minute, your computer appears in its own row, with
-your pool under **Serves**. Its status reads **Idle**: it is connected and
-waiting for work. **Harnesses** shows the Claude Code logo.
+In the workspace menu at the top of the sidebar, open **Settings**, then **Runners**. Within a minute, look for your computer and check three details.
+
+- **Serves** lists your pool.
+- **Idle** means the host is connected and ready for work.
+- **Harnesses** shows the Claude Code logo.
 
 </Step>
 <Step>
@@ -207,16 +159,12 @@ what it needs next.
 <Steps>
 <Step>
 
-Open **Delivery**. The board lists the stations where agents work, one below
-the other: Triage, Spec, Implementation and Code Review. Each is a section with
-its tasks underneath. New tasks start in the backlog, where they wait until
-someone moves them on. Click **Backlog** at the top of the board to see only
-the backlog.
+Open **Delivery**. The board groups tasks by station, from Triage through Spec, Implementation, and Code Review. Select **Backlog** at the top to create a task without starting a run yet.
 
 </Step>
 <Step>
 
-Click **+** beside **Backlog**. In **Task title**, enter:
+Select **+** beside **Backlog**. In **Task title**, enter:
 
 ```text
 Write a welcome note for new teammates
@@ -229,27 +177,19 @@ Write a short welcome note for the people joining our team next week.
 Only I know who they are and what they'll work on.
 ```
 
-Click **Create task**.
+Select **Create task**.
 
-The task needs no code. It leaves out something only you know, and when a
-request leaves something open, Triage's instructions tell its agent to ask a
-person instead of guessing.
+This task doesn’t require code. You’ve left out the names and assignments on purpose so Triage has a reason to ask you a question.
 
 </Step>
 <Step>
 
-The task waits in the backlog. Notice that nothing happens to it there: no
-agent picks up a task until it reaches a station where agents work.
-
-Point at the task and tick the box that appears beside it. A bar appears at
-the bottom of the board. Click **Move to Triage**.
+The task stays in **Backlog** until you move it. Hover over the row and select its checkbox. In the bar at the bottom of the board, select **Move to Triage**.
 
 </Step>
 <Step>
 
-Click **Active**. The task is now at **Triage**, marked **In progress**: an
-agent is working on it. On the **Runners** page, your computer reads **Running 1**,
-and its **Slots** read **1 of 1**: one agent runs in the one place it has.
+Select **Active**. Look for your task under **Triage** with the status **In progress**. While the agent runs, open **Runners**. If this is the only run, your computer shows **Running 1**. **Slots** shows the number of occupied slots out of the capacity you chose.
 
 </Step>
 </Steps>
@@ -259,18 +199,12 @@ and its **Slots** read **1 of 1**: one agent runs in the one place it has.
 <Steps>
 <Step>
 
-Click the task's title to open it. Under **Activity** there is one row, for
-Triage. Each row is a run: one session in which an agent works on the task at
-a station. Click it.
+Open the task and select the Triage row under **Activity**. Each row represents a **run**, one session in which an agent works on the task at a station.
 
 </Step>
 <Step>
 
-At the top is what the agent was told, collapsed to its first few lines. Click it
-to see all of Triage's instructions, followed by your task. Below that, the
-agent's steps appear as it works, each labelled with what it did, such as
-**Read** or **Thought**. For the first few moments nothing appears, while your
-computer starts a container for the agent.
+Expand the briefing at the top to read the Triage instructions and your task. Your computer may take a moment to start the container. As the agent works, steps such as **Read** and **Thought** appear below the briefing.
 
 </Step>
 <Step>
@@ -330,8 +264,7 @@ stop, its new note shows how it used your answer.
 
 ## Close the task
 
-That is all this tutorial needs from the task, so close it yourself before it
-goes any further down the line.
+You’ve finished the exercise. Closing the task now stops any active run and prevents the task from moving on to another work station.
 
 <Steps>
 <Step>
@@ -343,22 +276,16 @@ is wide enough.
 </Step>
 <Step>
 
-Choose **Completed** from it. If an agent is still working on the task,
-Spotlight stops it. The task moves to Completed, the end of the line, and the
-**Runners** page shows your computer **Idle** again.
+Select **Completed**. Check the board to confirm the task has moved. If no other agents are running, **Runners** shows your computer as **Idle** again.
 
 </Step>
 </Steps>
 
 ## What you built
 
-You created a workspace and set up your own computer to run its agents, in an
-image with Claude Code in it. You gave a task to Triage. Spotlight sent the work to your computer, which started
-a container, and Claude Code worked on the task inside it signed in with your
-key. The agent asked you a question through the inbox, took your
-answer, and you closed the task by moving it to Completed.
+Your computer ran Claude Code in a sandbox. You moved a task from **Backlog** to **Triage**, answered the agent in **Inbox**, and closed the task by moving it to **Completed**. Your host is ready for another task.
 
-From here:
+Choose what to try next.
 
 - [Make the factory yours](/docs/getting-started/make-the-factory-yours) puts
   the team's lines, which together make up its software factory, in a

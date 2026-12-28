@@ -2,15 +2,12 @@
 type: reference
 icon: BookText
 title: spotlight_integration
-description: Every key of an integration definition, the API specs and MCP servers it can generate tools from, the rules Spotlight checks when it is written, and the endpoints a definition gives a team.
+description: Connection settings, webhooks, happenings, and agent tools for an external service.
 ---
 
-The `spotlight_integration` resource, and the integration resource of the
-API: a team's definition of an outside service, with the webhooks it sends,
-the happenings they raise, the tools agents may call on it, and how Spotlight
-connects to it. Its body is a definition object, sent as the
-`definition` of `spotlight_integration` in Terraform or as the JSON body of the
-resource API.
+`spotlight_integration` describes how a team connects to an external service, which webhooks the service sends, which happenings they raise, and which tools agents can call.
+
+Terraform takes the definition object in `definition`. The resource API takes the same object as the JSON request body.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
@@ -70,7 +67,7 @@ Acme is an example name for any HTTP service. A station enables this tool as `ac
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `integration` | string | required | The name of the integration, as in `slack`. Prefixes its tools, happenings and webhook address. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `integration` | string | required | The name of the integration, as in `slack`. Prefixes its tools, happenings and webhook address. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `name` | string | none | The name shown in the web app. Without it, the `integration` value. |
 | `logo` | string | none | The mark shown in the web app beside the name. A base64 data URI of an SVG, PNG, WebP or JPEG image, as in `data:image/svg+xml;base64,PHN2Zy...`, or an `https` address. At most 65,536 characters. The web app shows it as an image, so a script in an SVG does not run. Without it, a generic mark. |
 | `types` | map of name to object | `{}` | Named shapes that expressions are type-checked against. |
@@ -190,7 +187,7 @@ connection = {
 | `team` | The team's connection. | The team's connection. |
 | `requester` | The connection of the person who started the task: the task's Created by field. | The team's connection. |
 
-A team connection is made by an owner or admin of the workspace. A person's
+A team connection is made by a workspace owner or admin. A person's
 connection is made by that person, who must be on the team, and only for an
 integration whose `actsAs` is `requester`. See
 [Integration connections](/docs/reference/roles-and-permissions#integration-connections).
@@ -268,13 +265,13 @@ The Integrations settings page shows the message at the bottom of the page.
 | Status | Message | When |
 | --- | --- | --- |
 | `400` | `A connection must act as team or requester. Received: <actsAs>` | `actsAs` is neither. |
-| `403` | `Only a workspace owner or admin can connect a team account.` | `actsAs` is `team`, and the caller is not an owner or admin of the workspace. |
+| `403` | `Only a workspace owner or admin can connect a team account.` | `actsAs` is `team`, and the caller is not a workspace owner or admin. |
 | `403` | `Outbound call to <host> blocked. <reason>` | Discovery or client registration calls a host that the deployment or the workspace does not allow. See [Requests](#requests). |
 | `403` | `Secret <NAME> is not bound to <origin>.` | The secret that `oauth2.client.secret` gives is not bound to the host of `token`. See [Bindings](/docs/reference/terraform/secret#bindings). |
 | `404` | `Team <teamId> not found.` | There is no such team, or the caller is not in its workspace. |
 | `404` | `Integration <integration> not found.` | The team has no such integration. |
 | `404` | `Integration <integration> doesn't take a team account.` or `Integration <integration> doesn't take a personal account.` | The integration has no `connection.oauth2`, or a person asks for their own connection and its `actsAs` is not `requester`. |
-| `409` | `Secret <NAME> not found. Please create it first.` | The workspace has no secret of the name that `oauth2.client.secret` gives. |
+| `409` | `Secret <NAME> not found. Create it first.` | The workspace has no secret of the name that `oauth2.client.secret` gives. |
 | `422` | `Integration <integration> has no OAuth2 client.` | Spotlight has no OAuth client for the integration. See [OAuth client](#oauth-client). |
 | `422` | `Integration <integration> has no OAuth2 client for its authorization server.` | The deployment's client for a discovered server has no `issuer`, or another one. See [Discovery](#discovery). |
 | `502` | `OAuth2 endpoints for integration <integration> not found.` | Discovery found no endpoints. See [Discovery](#discovery). |
@@ -611,7 +608,7 @@ the agent that answered last answers, or the team's oldest.
 
 When no chat has one of the marks, a new chat starts on the integration's
 team, with the repositories of the team's lines, and keeps each mark of the
-raise once. A chat starts only for a member of the team, with a message or an
+raise once. A chat starts only for a team member, with a message or an
 attachment, on a harness Spotlight knows, and only when it has
 [a place to run](/docs/reference/app/tasks-runs-and-the-inbox#where-a-chat-runs).
 When a chat cannot start or continue, the integration's `chat.refused` binding
@@ -926,7 +923,7 @@ If egress cannot inject a secret that the action names, it sends nothing.
 This happens when Spotlight denies egress the secret, or when the host's
 egress allow-list does not allow the secret's bound host. When
 Spotlight queues the action, a secret that does not
-exist fails it with `Secret <NAME> not found. Please create it first.`, and a
+exist fails it with `Secret <NAME> not found. Create it first.`, and a
 secret that is not bound to the request's host fails it with
 `Secret <NAME> is not bound to <origin>.`
 
@@ -987,11 +984,9 @@ no `approval`. A tool generated from an API spec or listed by an MCP server is
 never read-only, so a replay does not have it. A replay has no built-in tools
 and no catalog tools.
 
-A replay has these tools from its station's `tools` and from the marks of its
-past task, as the run it replays had them. It calls them as no person. A tool
-that needs a person's connection fails there, and no person is asked to
-connect. A tool reads the service as it is when the replay runs, not as it was
-when the past task ran.
+A replay gets the tools available to the original run through the station’s `tools` and the task’s marks. The replay acts without a personal identity. Calls that require a personal connection fail without prompting anyone to connect.
+
+Tools read the service’s current state, which may have changed since the original run.
 
 A replay that calls a tool that changes data, as when the integration changed
 after the replay started, fails the call with
@@ -1461,7 +1456,7 @@ No expression may read a secret. An expression containing `secret.` or
 
 Secret references are not checked against the workspace's secrets when the
 definition is written. A request that uses a missing secret fails with
-`Secret <NAME> not found. Please create it first.`
+`Secret <NAME> not found. Create it first.`
 
 ## Errors and warnings
 

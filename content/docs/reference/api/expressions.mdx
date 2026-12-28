@@ -2,12 +2,10 @@
 type: reference
 icon: BookText
 title: Expressions
-description: How expressions are written in integrations and hooks, the variables each position can read, what it returns, and how they are checked.
+description: CEL syntax, variables, and limits for integration and hook expressions.
 ---
 
-Expressions are [CEL](https://cel.dev). They are written in
-[integration definitions](/docs/reference/terraform/integration) and in
-[hooks](/docs/reference/terraform/hook). An expression is at most 2,000 characters.
+[Integration definitions](/docs/reference/terraform/integration) and [hooks](/docs/reference/terraform/hook) use [CEL](https://cel.dev) expressions. The maximum length is 2,000 characters per expression.
 
 ## Syntax
 
@@ -147,9 +145,7 @@ what calls it, as the table above lists:
 | `actions.*.uploads` fields | what a binding of a task event has. Only those bindings send files |
 | `tools.*.output` | what a tool has, and what a lookup has when a lookup of the same integration calls the tool |
 
-An action that nothing names is checked against what any caller has. An
-expression that reads a variable its caller does not have gets a warning, as in `does not check: Unknown variable: task. A notice event has no such variable`
-for a binding of `notice.raised` that reads `task.title`.
+Spotlight checks unreferenced actions against the variables available to every caller. If an expression uses a variable its caller lacks, validation returns a warning. For example, a `notice.raised` binding that reads `task.title` gets `does not check: Unknown variable: task. A notice event has no such variable`.
 
 ## Integration values
 
@@ -178,9 +174,9 @@ for a binding of `notice.raised` that reads `task.title`.
 | `task.title` | string | The task's title. |
 | `task.url` | dyn | The task's address in Spotlight. |
 | `task.pullRequests` | list of string | The addresses of the task's pull requests, one for each repository, the first opened first. Empty without one. |
-| `task.line` | string | The key of the task's line. |
-| `task.station` | string | The name of the task's station. |
-| `task.stationKey` | string | The key of the task's station. |
+| `task.line` | string | The task’s line key. |
+| `task.station` | string | The task’s station name. |
+| `task.stationKey` | string | The task’s station key. |
 | `task.marks` | map of string | The task's marks, by kind, as in `task.marks["slack.thread"]`. For a task created from a chat, also the chat's marks that do not find it. |
 
 `ask`:
@@ -189,7 +185,7 @@ for a binding of `notice.raised` that reads `task.title`.
 | --- | --- | --- |
 | `ask.body` | string | What the task asks, when it waits on a person; otherwise `""`. When it waits on an approval, ends with a link to decide it. |
 | `ask.link` | dyn | The address of the conversation in the inbox, or null. |
-| `ask.station` | string | The name of the task's station. |
+| `ask.station` | string | The task’s station name. |
 | `ask.attachments` | list | The files of the question, as a handover's screenshots. Each has `id`, `name`, `type` and `size`. Empty when the task does not wait on a person. |
 
 `said`:
@@ -252,9 +248,9 @@ A hook's `match` is compiled into conditions of the same kind as `when`.
 | `task.id` | string | The task's id. |
 | `task.title` | string | The task's title. |
 | `task.url` | string | The task's address in Spotlight. |
-| `task.line` | string | The key of the task's line. |
-| `task.station` | string | The name of the task's station. |
-| `task.stationKey` | string | The key of the task's station. |
+| `task.line` | string | The task’s line key. |
+| `task.station` | string | The task’s station name. |
+| `task.stationKey` | string | The task’s station key. |
 | `task.marks` | map of string | The task's marks, by kind. |
 | `task.repositories` | list of string | The line's repositories, as `owner/name`. |
 | `task.pullRequest` | dyn | The address of the task's first pull request, or null. |

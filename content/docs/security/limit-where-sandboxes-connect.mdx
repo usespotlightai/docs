@@ -2,14 +2,12 @@
 type: how-to
 icon: SquarePen
 title: Limit where sandboxes can connect
-description: Set a host's egress allow-list so agents reach only the hosts you name, including private hosts behind an internal CA.
+description: Restrict outbound connections for sandboxes, hooks, and integration actions on a host.
 ---
 
-By default a sandbox reaches any public host and no private address. To narrow
-that, you need a shell on the host machine. The allow-list you set there
-applies to every sandbox the host starts and to the hooks and integration
-actions it sends; Spotlight
-itself and the storage it hands runs stay reachable.
+By default, sandboxes can reach public hosts and can’t reach private addresses. To narrow access, open a shell on the host machine.
+
+The allowlist applies to every sandbox the host starts and every hook and integration action it sends. Spotlight and the storage it provides to runs remain reachable.
 
 ## List the hosts
 
@@ -38,10 +36,7 @@ Set the list, comma-separated:
 spotlight host config set egress-allow=api.anthropic.com,registry.npmjs.org,*.acme.com
 ```
 
-The command checks the list before it saves it. On an entry it cannot read, it
-saves nothing and names the entry. The running host applies the list at once,
-to the sandboxes it starts next. To check the setting, run
-`spotlight host status`.
+The command validates the entire list before saving it. If an entry is invalid, the command identifies it and leaves the previous list in place. The running host applies a valid list to new sandboxes immediately. Run `spotlight host status` to verify the setting.
 
 If you run `spotlight host serve` under your own supervisor, you can set
 `SPOTLIGHT_EGRESS_ALLOW` in its environment instead. The environment overrides

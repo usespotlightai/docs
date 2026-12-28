@@ -2,67 +2,34 @@
 type: concept
 icon: Lightbulb
 title: What runs where
-description: What Spotlight does and what runs on a team's own computers, why those computers only ever connect out to Spotlight, and which side keeps which credentials.
+description: Which parts of Spotlight run on your machines, where data lives, and why hosts only need outbound connections.
 ---
 
-The work is split between two sides. The hosted service at
-`https://app.usespotlight.tech` keeps track of it, and the AI agents that do it
-run on computers the team provides, which Spotlight calls hosts. A self-hosted
-Spotlight is split the same way, at its own
-[address](/docs/reference/glossary#spotlight-address), with its own
-[settings](/docs/reference/self-hosted-settings).
+The hosted service at `https://app.usespotlight.tech` coordinates work. Agents run on machines your team provides, called **hosts**. A self-hosted installation uses the same division of work with its own [address](/docs/reference/glossary#spotlight-address) and [settings](/docs/reference/self-hosted-settings).
 
-A run is one agent's session on one task. For each run, the host starts a
-fresh, isolated container called a sandbox, and deletes it afterwards.
-
-What goes on which side comes down to one question: which side needs to keep
-what, and which side can do without it.
+A **run** is one agent session. The agent works in a container called a **sandbox**. Runs on the same task can reuse that container. To see which information stays on your machines, follow the work from Spotlight to a host.
 
 ## Spotlight's side
 
-Spotlight keeps everything that people and computers share:
+Spotlight stores two kinds of shared information.
 
-- The workspace's configuration: its lines and stations, and the settings
-  around them, such as the harness profiles that stations use, the
-  connections to other services (integrations), the rules that call a team's
-  own services (hooks), and the ways hosts are allowed to take work (pools and
-  trusts).
-- The work itself: tasks, runs and the record of what each agent did, the
-  inbox, and chats.
+- **Configuration** includes lines, stations, harness profiles, integrations, hooks, pools, and trusts.
+- **Work history** includes tasks, runs, agent activity, Inbox items, and chats.
 
-Spotlight decides which run goes to which host, receives events from GitHub and
-other services, and makes the calls behind the tools a team defines. It also
-keeps the value of every secret of the workspace, encrypted.
+Spotlight assigns work to hosts, receives events from GitHub and other services, and makes requests for tools your team defines. It encrypts workspace secrets in storage.
 
-It keeps the workspace's connection to GitHub, too. The GitHub App that can
-clone and push to the team's repositories is installed for Spotlight, and its
-access is never handed to a host ([Where each credential
-stays](#where-each-credential-stays) explains how runs reach GitHub without it).
-
-Every sandbox, and every command an agent runs, is on the team's hosts.
+Spotlight also manages the GitHub App installation that grants access to your repositories. Hosts can clone and push code without receiving the installation’s credentials. See [Where each credential stays](#where-each-credential-stays).
 
 ## The team's side
 
-A host is any computer running `spotlight host`. It joins a pool, a group of
-hosts that take a team's runs, either with the pool's token or, on a cloud
-platform, by proving its identity through a runner trust. The host requests
-work from Spotlight, and for each task it works on, it starts two containers
-(small, walled-off computers inside the host) on a private network of their
-own:
+A host runs `spotlight host` and requests work from Spotlight. It authenticates with a pool token or uses a runner trust to prove its identity on a cloud platform. For each task, the host starts two containers on a private network.
 
-- The sandbox, where the code is checked out and the agent does its work.
-- The egress sidecar, a gatekeeper container that is the sandbox's only route
-  to the network.
+- The **sandbox** contains the checked-out code and runs the agent’s commands.
+- The **egress sidecar** provides the sandbox’s route to the network.
 
-A task keeps its sandbox from one run to the next while something uses it: an
-agent at work, or a person who opened the task's files in VS Code. A run that
-asks a person a question leaves the sandbox up, so a quick answer finds
-everything in place. When nothing has used the sandbox for 10 minutes, or as
-soon as nothing uses it after the task moves to Completed, the host deletes
-both containers. The task's files are saved first, and the
-task's next run, on any of the team's hosts that can take it, starts from
-them. [Why a sandbox belongs to one
-task](/docs/hosts/why-a-sandbox-belongs-to-one-task) explains that choice.
+The sandbox stays active while an agent works or someone has the files open in VS Code. If an agent asks a question and you answer quickly, the next run can reuse the sandbox.
+
+After 10 minutes of inactivity, the host saves the task’s files and removes both containers. For a completed task, cleanup starts as soon as the containers are idle. Any eligible host can restore the files for the next run. See [Why a sandbox belongs to one task](/docs/hosts/why-a-sandbox-belongs-to-one-task).
 
 The host is also where the team's decisions about its own machines live. It
 decides which container images it will run, and so which harnesses its runs
@@ -126,9 +93,7 @@ host's list of servers sandboxes may reach can still block it. The reasons,
 and the harness keys that enter the sandbox as they are, are in [The sandbox
 is the security boundary](/docs/security/the-sandbox-is-the-security-boundary).
 
-Secrets needed by an MCP server, a tool server the agent connects to, are
-stored by Spotlight, encrypted. For a run, Spotlight encrypts each one to a
-key that the run's egress created, so only that egress can open it.
+Spotlight encrypts the stored secrets an MCP server needs. For each run, Spotlight encrypts those secrets again with a key from the run’s egress. Only that egress can decrypt them.
 
 ## What still passes through Spotlight
 

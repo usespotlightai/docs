@@ -2,19 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_harness_profile
-description: The fields of a harness profile, how each harness receives it, and the warnings Spotlight gives where a harness cannot apply a rule.
+description: Permissions, MCP servers, native settings, and workspace secrets available to runs through a harness profile.
 ---
 
-The `spotlight_harness_profile` resource, and the API's `harness-profile`
-kind: a team's set of permission rules, MCP servers, native harness settings
-and workspace secrets for its runs. A station names one in its `profile`.
+`spotlight_harness_profile` defines a team’s harness settings. A station selects the profile in its `profile` field. The API kind is `harness-profile`.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `harness-profile` | `/api/v1/resources/teams/{teamId}/harness-profiles` | `spotlight_harness_profile` | `<team key>/<key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -51,7 +48,7 @@ resource "spotlight_harness_profile" "core_careful" {
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `key` | string | required | What stations name the profile by, as in `careful`. Lowercase words joined by dashes, at most 64 characters. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `key` | string | required | What stations name the profile by, as in `careful`. Up to 64 characters. Use lowercase words separated by hyphens. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `permissions.allow` | array of strings | `[]` | [Rules](#permission-rules) for what the agent may do. |
 | `permissions.ask` | array of strings | `[]` | Rules for what the agent asks a person about first. |
 | `permissions.deny` | array of strings | `[]` | Rules for what the agent may never do. |
@@ -94,7 +91,7 @@ any other kind, such as a web fetch, is allowed. See
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `name` | string | required | Lowercase words joined by dashes, at most 64 characters. Each name once per profile. |
+| `name` | string | required | Up to 64 characters. Use lowercase words separated by hyphens. Each name once per profile. |
 | `command` | string | required | The command that starts the server, as in `npx`. |
 | `args` | array of strings | `[]` | Its arguments. |
 | `env` | map of name to string | `{}` | Its environment. Names match `^[A-Za-z_][A-Za-z0-9_]*$`. |
@@ -110,8 +107,7 @@ workspace [secret](/docs/reference/terraform/secret) written `secret.<NAME>`, as
   bound to.
 - A secret a profile references cannot be deleted.
 
-Every harness gets the servers when its session starts. Cursor also gets them in
-`cursor/mcp.json`.
+Each harness receives the servers at session startup. Cursor also gets a copy in `cursor/mcp.json`.
 
 ## Secrets
 
@@ -119,7 +115,7 @@ Every harness gets the servers when its session starts. Cursor also gets them in
 agent of each run can use in its own requests, as in `["STAGING_VIEWER"]`.
 
 - Each name must be a secret the workspace has, or the write fails with `422`
-  and `Secret <NAME> not found. Please create it first.`
+  and `Secret <NAME> not found. Create it first.`
 - Each name may appear once.
 - A secret a profile names cannot be deleted.
 - The agent never gets the value. The run's briefing tells it where to send the
@@ -261,6 +257,6 @@ A delete fails with `409` `in-use` while any station names the profile.
 A station that names a profile its team does not have is not rejected when the
 line is written; its runs fail with the code `refused`.
 
-See [Limit what agents may do](/docs/agents/limit-what-agents-may-do),
+See [Set permissions for agents](/docs/agents/limit-what-agents-may-do),
 [Give an MCP server a secret](/docs/security/give-an-mcp-server-a-secret) and
 [Give agents a secret for an API](/docs/security/give-agents-a-secret-for-an-api).

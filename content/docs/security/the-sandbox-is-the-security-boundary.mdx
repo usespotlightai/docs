@@ -2,13 +2,10 @@
 type: concept
 icon: Lightbulb
 title: The sandbox is the security boundary
-description: Why Spotlight contains agents with the sandbox and egress rather than with harness permissions, how secrets reach the services that need them without entering the sandbox, and which gaps are known.
+description: How sandbox isolation limits what an agent can access when it runs commands, edits files, or connects to a network.
 ---
 
-An agent in Spotlight can run commands, edit files and call out to the network.
-It needs all three to do its work, and each is a reason for a team to decide
-what the agent can reach. Spotlight gives two kinds of answer to that question,
-and it matters which one is doing the work.
+An agent needs access to files, commands, and sometimes the network to complete a task. When deciding what to expose, distinguish the rules that guide the agent’s behavior from the boundaries that restrict what it can reach.
 
 ## Permissions are guardrails
 
@@ -30,16 +27,12 @@ So Spotlight treats harness permissions as guardrails. They keep a well-meaning
 agent on the path and give people a say at the points that matter to them. They
 do not contain an agent that has gone off the path. What contains an agent is
 the sandbox it runs in and egress, the only route out of it.
-[Limit what agents may do](/docs/agents/limit-what-agents-may-do) covers the
+[Set permissions for agents](/docs/agents/limit-what-agents-may-do) covers the
 guardrails.
 
 ## One route out
 
-Each run's sandbox sits on a network of its own that leads nowhere. The only
-other thing on that network is the run's egress, a proxy container the host
-starts next to the sandbox for that run alone: the egress sidecar. Every client
-in the sandbox is pointed at it, and a client that ignores the proxy has no
-route out at all.
+The host places the sandbox on a dedicated network with no direct route out. The only other container on that network is the run’s egress proxy, called the **egress sidecar**. Clients inside the sandbox use that proxy. A client that ignores it has no route to the external network.
 
 With one exit, there is one place for the host's rules to apply, and nothing in
 the sandbox can route around them. Some addresses are blocked whatever the
@@ -145,7 +138,7 @@ servers that must run as a local process.
 What a remote server says still reaches the agent. Its tool descriptions are
 passed to agents as the server wrote them, and its answers are returned
 as they came. Text in either can carry instructions aimed at the agent, which
-is prompt injection, and Spotlight does not filter it. In the docs' view, a
+is prompt injection, and Spotlight does not filter it. A
 server's descriptions deserve the same trust as its code. Offering a station
 only the tools it needs, with `tools.include`, and keeping approval on for any
 tool that changes data, limits what text from the server can make an agent do. A tool the server marks as only reading runs without

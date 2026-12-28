@@ -2,17 +2,14 @@
 type: how-to
 icon: SquarePen
 title: Open a task's working copy in VS Code
-description: Set up your computer once, then open the working copy of a task or a planning chat in VS Code or Cursor, to read and change what the agent works on.
+description: Connect to a task’s sandbox over SSH to inspect files, make edits, or use a terminal in VS Code or Cursor.
 ---
 
-A task's working copy is the folder the agent works in: the checked-out code and
-the agent's working files. It lives in the task's sandbox, a container on one
-of your team's hosts. You can open it in VS Code or Cursor over SSH, edit
-files and use a terminal there, while the agent works or after it stops.
+You can open the agent’s working copy while it works or after it stops. The working copy contains the checked-out code and the agent’s working files. It lives in the task’s sandbox on one of your team’s hosts. Connect over SSH to work in that same folder.
 
 You need:
 
-- To be a member of the workspace that has the task. For a planning chat, you must be the
+- To be a workspace member that has the task. For a planning chat, you must be the
   person who started the chat.
 - A host of a pull pool or a runner trust that can take the task's runs. See
   [Install a host](/docs/hosts/run-a-host).
@@ -36,13 +33,13 @@ commands in the next two steps.
 </Step>
 <Step>
 
-Log in:
+Sign in:
 
 ```bash
 spotlight login
 ```
 
-Approve the login in the browser. See [Log in from the command
+Approve the login in the browser. See [Sign in from the command
 line](/docs/administration/log-in-from-the-command-line).
 
 </Step>
@@ -63,9 +60,9 @@ slower connection. The command changes only that setting.
 
 It shows a list of checks, then
 `Open a task in VS Code or Cursor from Spotlight, or run: ssh task-<id>.<workspace>.spotlight`.
-If you did not log in, the command logs you in first. It asks for the
+If you did not sign in, the command logs you in first. It asks for the
 Spotlight address, then opens the login page. If the login stops, the command
-writes nothing. If a check still says `There is no login for <address>`, do
+writes nothing. If a check still says `You’re not signed in to <address>.`, do
 the previous step again.
 If you have logins for more than one address, add `--url <address>`.
 
@@ -123,26 +120,22 @@ The editor then connects.
 If no sandbox is up for the task, Spotlight starts one and restores the
 working copy the task's last run left. The editor waits until the sandbox is
 ready. This can take a few minutes. The editor's log shows
-`Starting the sandbox. This can take some minutes.` while it waits.
+`Starting the sandbox. This may take a few minutes.` while it waits.
 
 </Step>
 </Steps>
 
-If the editor does not open within about two seconds, Spotlight shows **Set up
-this computer once**, which reads "If VS Code did not open, this computer
-needs…", with the setup steps. Do the steps, then open the working copy again.
+If the editor does not open within about two seconds, Spotlight shows **Set up this computer**, with steps to install the Spotlight CLI, configure SSH, and increase the connection timeout. Follow those steps, then reopen the working copy.
 
 If the editor opens but does not connect to Spotlight within 20 seconds,
-Spotlight shows **VS Code did not connect to Spotlight**, with the same steps.
-If a login page opened in the browser, approve it. Spotlight closes the
-message when the editor connects.
+Spotlight shows **Couldn’t connect VS Code to Spotlight**, with the same steps.
+If a login page opened in the browser, approve it. The message disappears when the editor connects.
 
 ## Work in the working copy
 
-You and the agent see the same files. You can edit them and run commands in
-the editor's terminal, while the agent works or while it waits for an answer. The agent sees your changes in its next step,
-and you see its changes as it makes them. Changes that neither of you commits
-stay in the working copy, and the task's next run starts from them.
+You and the agent share the same files. You can edit them and use the editor’s terminal while the agent works or waits for your answer. You see the agent’s edits as it makes them. It sees yours on its next step.
+
+Uncommitted edits stay in the working copy, so the task’s next run starts with both sets of changes.
 
 Commands in the editor's terminal run as the agent's user, in the sandbox.
 They reach the network through the sandbox's egress, like the agent's
@@ -170,10 +163,10 @@ most common ones:
 | Message | Do this |
 | --- | --- |
 | `Connection timed out during banner exchange` | The editor stopped before the sandbox was ready. Set `"remote.SSH.connectTimeout": 600` in the editor's settings, or run `spotlight ssh setup --editor-timeout`, then reconnect. |
-| `Sorry, the login to <address> did not finish: <reason>. Run: spotlight login` | Run `spotlight login`, then reconnect. |
-| `Sorry, your login for <address> expired. Run: spotlight login` | Run `spotlight login`, then reconnect. |
-| `Sorry, there is no task <id> in workspace <workspace> that you may open` | Check that you are a member of the workspace, and, for a chat, that you started it. |
-| `Sorry, the sandbox did not start in 10 minutes. Please try again` | Check that a host that can take the task's runs is online, on the **Runners** page under **Settings**. |
+| `Couldn’t sign in to <address>: <reason>. Run: spotlight login` | Run `spotlight login`, then reconnect. |
+| `Spotlight at <address> rejected the new sign-in. Try again` | Run `spotlight login`, then reconnect. |
+| `Can’t open task <id> in workspace <workspace>. It may not exist or you may not have access` | Check that you are a workspace member, and, for a chat, that you started it. |
+| `The sandbox didn’t start within 10 minutes. Try again` | Check that a host that can take the task's runs is online, on the **Runners** page under **Settings**. |
 | `The sandbox stopped. Connect again to start it` | Reconnect. |
 
 Every message is in [The spotlight

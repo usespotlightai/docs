@@ -2,17 +2,12 @@
 type: concept
 icon: Lightbulb
 title: Why a sandbox belongs to one task
-description: Why each task or chat works in a sandbox of its own that its runs share, what keeps a sandbox up and what ends it, and how mirrors and working copy archives keep a new sandbox from starting cold.
+description: How a task keeps its files across runs, even after its sandbox shuts down.
 ---
 
-Every run in Spotlight happens in a sandbox: a container that a host starts
-from the runner image. A sandbox belongs to one task, or to one planning chat.
-The runs of that task work in it one after another, and nothing of any other
-task is ever in it. The sandbox stays up while a run works in it or a person
-has it open in an editor. When nothing has used it for a while, Spotlight
-stores its working copy, the files the task's runs work on, and the host
-destroys it. The task's next run then starts a new sandbox and restores the
-working copy there.
+A sandbox is a container that a host starts from a runner image. It belongs to one task or one planning chat. Runs for the same task use it in sequence, so they can share files without exposing them to other tasks.
+
+The sandbox stays active during a run or while someone has it open in an editor. After a period of inactivity, Spotlight saves the working copy and the host destroys the container. The next run restores the files in a new sandbox.
 
 ## What a long-lived runner leaves behind
 
@@ -48,7 +43,7 @@ them, as described in [Between runs](#between-runs).
 
 A second reason comes from where agents used to run. An agent on someone's
 working laptop is out of sight of the outside world, but it is not contained:
-you cannot firewall a developer's machine the way you can firewall a container
+you can’t firewall a developer's machine the way you can firewall a container
 that has one route out. That containment is the subject of [The sandbox is the
 security boundary](/docs/security/the-sandbox-is-the-security-boundary).
 
@@ -165,7 +160,7 @@ it. See [Updates](/docs/reference/cli/spotlight-command#updates).
 A sandbox can also end without a drain. When a host stops reporting it, or the
 host itself is silent for 90 seconds, Spotlight counts the sandbox as gone, and
 the task's next run starts in a new one. When a host starts, before it claims
-anything, it looks for containers and networks labelled with its own id. It
+anything, it looks for containers and networks labeled with its own id. It
 takes over each sandbox that still runs with its egress container, and
 destroys the rest.
 
@@ -184,12 +179,7 @@ pull an image and install dependencies before the agent can read a line of
 code spends most of its time getting ready. Spotlight's answer is that a new
 sandbox should be fresh without being cold, and it has three pieces.
 
-A host keeps a bare mirror of each repository it has checked out and mounts it
-read-only into the sandboxes it starts. A run's clone borrows objects from the
-mirror and then dissociates from it, so the clone is fast and does not depend on
-the mirror afterwards. Because the clone lets go of the mirror, a stored
-working copy can restore on any host, including one that has never seen the
-mirror.
+A host keeps a bare mirror of each repository it checks out and mounts the mirror read-only in its sandboxes. A clone borrows objects from the mirror for speed, then disconnects from it. That independence lets a different host restore the working copy even if it has never mirrored the repository.
 
 Working copy archives carry a task's work from one sandbox to the next. After
 each turn is reported, and when its sandbox drains, the runner packs the task's

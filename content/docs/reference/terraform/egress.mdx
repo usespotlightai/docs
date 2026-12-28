@@ -2,23 +2,18 @@
 type: reference
 icon: BookText
 title: spotlight_egress
-description: The fields of an egress that push pool runners send their traffic through, how its token is issued and rotated, and when a delete fails.
+description: Settings for a shared egress proxy used by push pool runners.
 ---
 
-The `spotlight_egress` resource, and the egress resource of the API: an
-egress that the runners of push pools send their traffic through. A
-[`spotlight_runner_pool`](/docs/reference/terraform/runner-pool) names it by
-`id` in `provision.egress`. The egress itself is a `spotlight egress serve`
-process that you run; see [Shared egress](/docs/reference/hosts/egress#shared-egress).
-Writing one needs the `runners` permission; see
-[Roles and permissions](/docs/reference/roles-and-permissions).
+`spotlight_egress` defines the proxy that push pool runners use. A [`spotlight_runner_pool`](/docs/reference/terraform/runner-pool) references its `id` in `provision.egress`. You run the [shared proxy](/docs/reference/hosts/egress#shared-egress) with `spotlight egress serve`.
+
+Creating or updating the resource requires the [`runners` permission](/docs/reference/roles-and-permissions).
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `egress` | `/api/v1/resources/workspaces/{workspaceId}/egresses` | `spotlight_egress` | `<key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -52,14 +47,12 @@ resource "spotlight_runner_pool" "jobs" {
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `key` | string | required | Lowercase words joined by dashes, at most 64 characters. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `key` | string | required | Up to 64 characters. Use lowercase words separated by hyphens. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `url` | string | required | Where the runners of a pool that names the egress send their traffic. An absolute `http` or `https` URL with no credentials, no query and no fragment, at most 2,048 characters. |
 | `token` | string | none | Write-only. The token the egress calls Spotlight with. 32 to 255 of `A-Z a-z 0-9 . _ ~ -`. Without it, Spotlight issues one; see [Egress token](#egress-token). |
 | `tokenVersion` | integer or null | `null` | At least `0`. A change must come with a new `token`. |
 
-In Terraform, `token` is write-only and needs Terraform 1.11 or later. A token
-Spotlight issues is not kept in the Terraform state, and the provider warns
-`Spotlight issued the egress a token Terraform did not store`.
+The write-only `token` field requires Terraform 1.11 or later. If Spotlight generates the token, Terraform doesn’t save it in state. The provider warns `Spotlight issued the egress a token Terraform did not store`.
 
 | Message | Cause |
 | --- | --- |
@@ -79,10 +72,10 @@ Spotlight issues is not kept in the Terraform state, and the provider warns
   create does not return it.
 - Spotlight keeps only its hash.
 - Each token is single-use. A token that another egress has is rejected with
-  `is in use by another egress. Please use a different token for each egress`.
+  `is already in use. Use a separate token for each egress`.
   A token rotated away, or used by an egress since deleted or replaced, is
   rejected for every egress, the egress that used it included, with
-  `was used before. Each egress token is single-use. Please use a new token`.
+  `has already been used. Provide a new single-use egress token`.
 - After a rotation with a new `tokenVersion`, the old token stops working at once.
 
 The egress process reads the token from `SPOTLIGHT_EGRESS_TOKEN`. Runners
