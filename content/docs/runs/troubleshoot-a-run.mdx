@@ -2,44 +2,24 @@
 type: troubleshooting
 icon: LifeBuoy
 title: Troubleshoot a run
-description: Work from what you see on a task, a run or the inbox to the cause, and change what stops the run.
+description: Diagnose a queued, failed, or stalled run using its status, messages, and trace.
 ---
 
-Some of the fixes below need the host's log, others the line's Terraform, so
-have access to both.
+Start with the symptom you see on the task, in the run trace, or in **Inbox**. Depending on the problem, you may need access to the host’s logs or the line’s Terraform configuration.
 
 ## The task shows In progress but nothing happens
 
-Open the task. Under **Activity**, the latest run reads **Queued**: it is
-waiting for a runner to claim it. Open **Settings** from the workspace
-menu, then **Runners**, and look for the first of these that applies:
+Open the task and check the latest run under **Activity**. **Queued** means the run is waiting for a runner to claim it. In the workspace menu, open **Settings**, then **Runners**. Check these in order.
 
-- No host is listed, or every host reads **Offline**: no machine is
-  taking work. [Run a host](/docs/hosts/run-a-host), or read the log of the
-  host that is offline.
-- A host's **Slots** reads `<capacity> of <capacity>`: it is full, and the run
-  waits for a free slot. Runs, warm sandboxes and idle sandboxes take slots.
-  Hover over **Slots** to see how many of each. Raise the host's capacity or
-  add a host.
-- No host's **Harnesses** include the station's harness (the Run page's
-  composer shows that harness), or **Harnesses** reads **–**: use a runner
-  image that holds the harness. Spotlight's runner image holds none. See
-  [Install a harness in your runner image](/docs/hosts/install-a-harness-in-your-runner-image).
-- The host's **Images** reads `<n> unavailable`: the host will not start runs from
-  those images. Hover over it for each image and its reason, and fix the reason
-  as in the table below. When no online host can start the run's image, the
-  Run page reads `Queued. No online host can start image <image> for this run.
-  Open Runners for details.` A host also reports an image unavailable when the
-  image is removed from it, for example by `docker image prune`, and it can't
-  pull the image again.
-- The station's harness profile gives an MCP server a secret, and the
-  workspace's only runners come from push pools that name no egress. Such a run waits for a host, or for a push pool that names
-  an egress. See
-  [Send push pool runs through an egress](/docs/security/send-push-pool-runs-through-an-egress).
-- The line or station names `runners` or an image: only a host that matches
-  that placement can claim the run. Compare the names on the Runners page
-  (`Pool <key>`, `Trust <key>`, the images) with the line. See
-  [Send a line's work to particular runners](/docs/hosts/place-work-on-particular-runners).
+- **No hosts or all hosts offline.** [Install a host](/docs/hosts/run-a-host) or check the logs on an offline host.
+- **No free slots.** If **Slots** shows `<capacity> of <capacity>`, hover over it to see how many slots runs, warm sandboxes, and idle sandboxes occupy. Wait for a slot, raise capacity, or add a host.
+- **Missing harness.** Compare the harness in the Run page’s composer with **Harnesses** on each host. If none lists it, [install the harness in your runner image](/docs/hosts/install-a-harness-in-your-runner-image). The base image includes no harness.
+
+- **Unavailable image.** If **Images** shows `<n> unavailable`, hover over it for the reason and use the table below. A host may have removed the image during `docker image prune` and failed to pull it again. If no host can start the image, the Run page shows `Waiting: No online host can start this run's image <image>. Runners shows why.`
+- **Missing egress.** If the harness profile provides a secret to an MCP server, a push pool needs an egress to accept the run. Provide a host or [configure egress for the push pool](/docs/security/send-push-pool-runs-through-an-egress).
+- **Placement mismatch.** If the line or station specifies `runners` or an image, check `Pool <key>`, `Trust <key>`, and the available images against the [placement requirements](/docs/hosts/place-work-on-particular-runners).
+
+After correcting the issue, return to **Activity** and check whether a runner has claimed the run.
 
 | Reason | What to change |
 | --- | --- |
@@ -51,14 +31,9 @@ menu, then **Runners**, and look for the first of these that applies:
 
 ## The run failed with a message
 
-A failed run puts an item in the assignee's inbox that starts "The run failed:"
-and gives the reason, and its Run page shows the same note. When the same
-failure happens again while the item is open, no new note is written: the
-item's count goes up instead. If such a run never reached the agent, its Run
-page reads "The run failed before the agent started.", and the message is on
-the inbox item.
-[Run failure messages](/docs/reference/app/tasks-runs-and-the-inbox#run-failure-messages)
-lists every message and its code.
+Open the item in the assignee’s **Inbox** and read the reason after “The run failed:”. The Run page shows the same note unless the failure occurred before the agent started. In that case, look in **Inbox** for the details.
+
+Repeated failures increase the count on the open item instead of adding another note. See [Run failure messages](/docs/reference/app/tasks-runs-and-the-inbox#run-failure-messages) for the full list of messages and codes.
 
 | Message | What to change |
 | --- | --- |
@@ -66,7 +41,7 @@ lists every message and its code.
 | `Runner image <image> is unavailable. …` | Fix the reason as in the table above. |
 | `Runner image <digest> no longer has the <harness> harness.` | Put the harness back in the image, or change the station's harness. |
 | `The sandbox's egress didn't start. Error: …` | Read the host's log. See [Egress](/docs/reference/hosts/egress). |
-| `The runner couldn't prepare the run. Error: prepare: git clone <path>: …` | Check that the GitHub App can read the repository and that the line names it correctly. See [Point a line at your repositories](/docs/lines/point-a-line-at-your-repositories). |
+| `The runner couldn't prepare the run. Error: prepare: git clone <path>: …` | Check that the GitHub App can read the repository and that the line names it correctly. See [Connect a line to your repositories](/docs/lines/point-a-line-at-your-repositories). |
 | `The runner couldn't prepare the run. Error: prepare: preparing <path> did not finish within 10m0s` | Check the host's network to GitHub. See [Limits and timeouts](/docs/reference/limits-and-timeouts). |
 | `The runner couldn't start the agent. Error: start agent: …`, `The runner couldn't start the agent. Error: open a session: …` | If the rest of the message names authentication, check the harness key: the workspace secret, or the key the host keeps in `sandbox.env`. See [Give hosts your harness keys](/docs/hosts/give-sandboxes-your-harness-keys). |
 | `The runner couldn't start the agent. Error: resume the session: …` | The harness could not reopen the task's earlier conversation. |
@@ -78,7 +53,7 @@ For a message that names neither a setting nor a guide, read the rest of it,
 then the host's log.
 
 When you have fixed the cause, reply to the item to start a new run at the
-same station, as in [Answer the inbox](/docs/inbox/answer-the-inbox).
+same station, as in [Respond to Inbox items](/docs/inbox/answer-the-inbox).
 
 ## The run refused to start
 
@@ -88,7 +63,7 @@ which:
 
 - `harness_profile_unknown: Harness profile <profile> is not in this team. Station: <Station>`:
   create that harness profile for the team, or remove it from the station. See
-  [Limit what agents may do](/docs/agents/limit-what-agents-may-do).
+  [Set permissions for agents](/docs/agents/limit-what-agents-may-do).
 - `not_entitled: …` or `entitlement_expired: …`: the station enables a catalog
   item that the workspace's plan does not include, or that its plan included
   before the plan expired. Remove the item from the station.
@@ -108,10 +83,9 @@ which:
 
 Refused runs are not retried. After changing the station or setting the value, reply to the item.
 
-## The page says Spotlight cannot start the agent
+## The agent won’t start [#the-page-says-spotlight-cannot-start-the-agent]
 
-The run page or the inbox item reads `Spotlight cannot start <Harness> at
-<Station>.` No run started at the station: the station's `harness` is one
+The run page or the inbox item reads `Couldn’t start <Harness> at <Station>. Change the station’s agent and try again.` No run started at the station: the station's `harness` is one
 that this Spotlight release does not know or cannot prepare. The control
 plane's [log](/docs/reference/observability#logs) has `Did not dispatch a run`
 with `station-has-no-harness` or `harness-not-prepared`.
@@ -209,10 +183,7 @@ Then read it against what went wrong:
 | It is under **Supplied to the agent** and the agent acted against it | The agent didn't follow it. | Say it more plainly in its file, or in the station's prompt. |
 | A listed memory is itself wrong | The memory is wrong. | Select **Delete memory on GitHub** beside it to delete its file on GitHub, and apply the change. Later runs aren't told it. An agent can propose the same with `spotlight forget`. |
 
-Each memory's key links to it on the team's Memory page, which also shows
-how many runs were briefed with it, recalled it or read its file. A run counts
-as briefed once it is queued with the memory, even if it is cancelled before it
-starts.
+Select a memory’s key to open it on the team’s **Memory** page. Check how many runs received the memory in a briefing, recalled it, or read its file. The briefing count includes runs queued with that memory even if they were canceled before starting.
 
 ## Related
 

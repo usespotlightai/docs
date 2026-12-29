@@ -2,15 +2,12 @@
 type: concept
 icon: Lightbulb
 title: Harnesses and harness profiles
-description: Why a station runs an agent CLI such as Claude Code, Codex, Cursor or OpenCode instead of calling a model, why the model and the harness version follow from the harness and its image, and what a harness profile says to each harness.
+description: How a harness runs an agent and how profiles control its model, tools, and permissions.
 ---
 
-A station in Spotlight does not call a language model directly. It names a
-harness, an agent program that people also run in their own terminals: Claude
-Code, Codex, Cursor's CLI or OpenCode. For each run, the runner starts that program in the
-sandbox, hands it the briefing, and lets it work. Reading files, editing them,
-running commands and deciding what to do next all happen inside the harness,
-with the harness's own tools. The model is one of the harness's settings.
+A station selects a **harness**, the program that runs the agent. You might already use Claude Code, Codex, the Cursor CLI, or OpenCode in your terminal. The model is one setting in that program.
+
+For each run, the runner starts the harness inside a sandbox and passes it the briefing. The harness uses its own tools to read and edit files, run commands, and decide what to do next.
 
 ## Building on agents that already exist
 
@@ -25,13 +22,9 @@ the harness's own session ([How a conversation survives
 between runs](/docs/runs/how-a-conversation-survives-between-runs)). A
 skill enabled at a Claude Code station lands in the directory Claude Code reads
 skills from. When a harness asks permission for something the team's profile
-says to ask about, the request becomes an approval in Spotlight's inbox. In our view, this is the main gain from
-running harnesses: the agent a team trusts in a terminal is the agent that works
-its tasks, and Spotlight adds the line, the inbox and the sandbox around it.
+says to ask about, the request becomes an approval in Spotlight's inbox. The same harness you use in a terminal can work on a task in Spotlight.
 
-Spotlight means agents to be interchangeable, and a harness is the unit it
-swaps. The same wish shaped how agents report back: a finished agent hands its
-task on with a shell command, which any harness can run
+Changing harnesses doesn’t change how an agent hands work to the next station. Every harness can run the same shell command
 ([Why agents talk back through a command
 line](/docs/agents/agents-talk-back-through-a-command-line)).
 
@@ -69,12 +62,9 @@ models Spotlight offers for a harness are the ones hosts reported this way, so
 the list is whatever the keys on those hosts can reach. A station that names no
 model passes none, and the harness falls back to its own default.
 
-Effort is handled differently. The five levels, from `low` to `max`, are
-Spotlight's own, the same for every harness, and each harness receives the
-level in its own form. Unset, it passes nothing, like the model. OpenCode is
-the one harness where a level can be missing: its levels differ from model to
-model, and when a model has no level of that name, the run continues without
-one.
+Spotlight defines five effort levels from `low` to `max` and translates each into the harness’s own format. If you omit the level, Spotlight passes no effort setting. That’s also how it handles an unspecified model.
+
+OpenCode’s available levels vary by model. If the model doesn’t support the selected level, the run continues without one.
 
 ## The image contains the version
 
@@ -92,14 +82,7 @@ covers, from an example that Spotlight gives for each harness
 So the team, not Spotlight, chooses which harnesses its runs can use. An image
 without a harness still runs change-stack checks, which need no agent.
 
-It follows that the image decides which release of a harness a run gets, and
-the image digest is the only pin. Stations once had a setting of their own
-for a harness version, and it was removed when lines began naming their own
-images: with the harness inside the image, the digest already says which
-release a run gets. A team that wants a particular release builds it into
-its image ([Run a line in your own runner image](/docs/hosts/run-a-line-in-your-own-image)). Each run records the digest
-it ran in, and a host that finds a harness gone after an image changes fails
-the runs that needed it, instead of starting them without it.
+To pin a harness version, install that release in [your runner image](/docs/hosts/run-a-line-in-your-own-image) and pin the image by digest. Every run records the digest it used. If an updated image no longer includes a required harness, the host fails the affected runs.
 
 ## One profile, four dialects
 
@@ -150,7 +133,7 @@ An `ask` rule is where a profile meets the rest of Spotlight. When a harness
 asks permission for something an `ask` rule covers, the request goes to the
 inbox as an approval, the run waits, and once a person approves, it carries on
 in the same session and the same action goes through once.
-[Asking a person](/docs/inbox/asking-a-person) covers how those questions
+[How Spotlight routes questions](/docs/inbox/asking-a-person) covers how those questions
 work.
 
 ## What a profile cannot apply

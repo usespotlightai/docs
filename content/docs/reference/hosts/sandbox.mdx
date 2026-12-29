@@ -2,14 +2,10 @@
 type: reference
 icon: BookText
 title: Inside a sandbox
-description: The runner image, the sandbox's files and environment, how long a sandbox lives, editor connections, and the phases of a run in the order the runner takes them.
+description: Sandbox lifecycle, working copies, storage, and isolation for tasks, chats, and checks.
 ---
 
-A host starts a sandbox from a runner image. A task's or chat's sandbox serves
-the runs of that task or chat, one after another, until Spotlight drains it. A
-change stack check gets a sandbox of its own, destroyed when the check ends.
-[Why a sandbox belongs to one task](/docs/hosts/why-a-sandbox-belongs-to-one-task)
-gives the reasons.
+A host starts each sandbox from a runner image. A task or chat uses its sandbox for consecutive runs until Spotlight drains it. Each change stack check gets a separate sandbox that the host destroys when the check ends. See [Why a sandbox belongs to one task](/docs/hosts/why-a-sandbox-belongs-to-one-task).
 
 ## Runner image
 
@@ -165,6 +161,11 @@ egress with the run's egress token, and copies the run's assignment into the
 sandbox. A run delivered into a live sandbox uses the image the sandbox
 started from.
 
+After a change of the host's default image, the sandbox of a task or chat keeps
+its image for as long as the host can start that image. When the host cannot,
+the next queued run of the task or chat drains the sandbox and starts in a new
+one, unless the run's line names the sandbox's image.
+
 ## Memory
 
 | Item | Value |
@@ -188,6 +189,7 @@ sandbox.
 | Rule | Value |
 | --- | --- |
 | Kept | Every 30 seconds, Spotlight requests the missing warm sandboxes of each line and drains the extra ones. A warm sandbox whose line changed its repositories, setups, image or `runners` drains, and a new one replaces it. |
+| New default image | When a host gets another default image and can start it, the warm sandboxes of the lines that name no image drain the next time the host asks for work for them, within seconds. The check every 30 seconds then requests new ones, which start in the new image. |
 | Placed | On a host that matches the line's `runners` and image and has two or more free places. A warm sandbox never takes the last free place of a host. The host starts it only when no run of the workspace waits for that host. |
 | Gives way | When a host has no free place and a queued run waits for a new sandbox, the host drains its oldest `ready` warm sandbox. It drains one at a time. The run takes the free place. A new warm sandbox replaces the drained one when the host has room again. |
 | Mirrors | The host mounts its mirror of each repository. A host with no mirror of a repository cannot warm the sandbox: the sandbox is `gone`, and the line gets no new warm sandbox for 15 minutes. |
@@ -207,7 +209,7 @@ sandbox for each connection.
 
 | Who may connect | Rule |
 | --- | --- |
-| A task's sandbox | A member of the workspace that has the task. |
+| A task's sandbox | A workspace member that has the task. |
 | A chat's sandbox | The person who started the chat. |
 
 The person signs in with the browser session, from the same origin only, or
@@ -342,7 +344,7 @@ these parts, in this order, each only where it applies:
 | The station's prompt | The station's `prompt`, as written. |
 | `## <task title>` | The task's title and description. |
 | Attachments | The task's attachments, under `Attached, in the workspace:`. |
-| `## Already done` | Each note on the task, under the name of the station it was written at. |
+| `## Already done` | Each note on the task, under the station name it was written at. |
 | `## Decisions on record` | The task's [decisions](/docs/reference/app/change-stacks-and-decisions#decisions) and their disputes. |
 | `## What the team has learned` | The standing team [memories](/docs/reference/glossary#memory) that are most relevant to the run, at most eight or 3,000 characters, and how to propose to forget one with `spotlight forget`. A memory must apply to the run's team, line, station and repositories. Memories that match the task's title, description and latest notes, or that are about paths the task has touched, come first. They are ranked by how well their words match, whether they are about touched paths, whether earlier runs recalled them, and how specific their scope is; then the newest first. A memory about paths comes in once the task has touched them, or when its words match the task. Each is named by its [key](/docs/reference/terraform/memories#memory-keys), such as `delivery/uploads-retry`. |
 | `## The rest of what the team remembers` | Where the memory folder is, that each file is at `.spotlight/memory/<key>.md`, and when to look there. Left out when no memory is laid out. |
@@ -355,7 +357,7 @@ these parts, in this order, each only where it applies:
 | `## When you are done` | How to run `spotlight handover`, and the keys of the stations the run may pass the task to. |
 | `## From hook <key>` | For each hook on `run.starting` with [`brief`](/docs/reference/terraform/hook#briefing-the-run), its text, sorted by hook key, with each line written so that it cannot start a heading or a code block. The hook sections hold at most 16,000 characters in all, counted as the agent gets them. Sections past the limit are left out, and a note names their hooks. |
 
-A chat's run has a briefing of its own. Its first one also lists what the team has learned, taking only memories scoped to the whole team or its repositories and matching them against what the person said, and points at the memory folder. A chat has no task to ground a memory in, so it is not told to run `spotlight remember`.
+Each chat run gets its own briefing. The first briefing also includes relevant team and repository memories, selected using the person’s message, and the path to the memory folder. Chat runs have no task to associate with new memories, so the briefing omits the instruction to run `spotlight remember`.
 
 ## Journal steps
 

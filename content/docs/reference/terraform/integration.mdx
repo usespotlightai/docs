@@ -2,15 +2,12 @@
 type: reference
 icon: BookText
 title: spotlight_integration
-description: Every key of an integration definition, the API specs and MCP servers it can generate tools from, the rules Spotlight checks when it is written, and the endpoints a definition gives a team.
+description: Connection settings, webhooks, happenings, and agent tools for an external service.
 ---
 
-The `spotlight_integration` resource, and the integration resource of the
-API: a team's definition of an outside service, with the webhooks it sends,
-the happenings they raise, the tools agents may call on it, and how Spotlight
-connects to it. Its body is a definition object, sent as the
-`definition` of `spotlight_integration` in Terraform or as the JSON body of the
-resource API.
+`spotlight_integration` describes how a team connects to an external service, which webhooks the service sends, which happenings they raise, and which tools agents can call.
+
+Terraform takes the definition object in `definition`. The resource API takes the same object as the JSON request body.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
@@ -70,7 +67,7 @@ Acme is an example name for any HTTP service. A station enables this tool as `ac
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `integration` | string | required | The name of the integration, as in `slack`. Prefixes its tools, happenings and webhook address. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `integration` | string | required | The name of the integration, as in `slack`. Prefixes its tools, happenings and webhook address. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `name` | string | none | The name shown in the web app. Without it, the `integration` value. |
 | `logo` | string | none | The mark shown in the web app beside the name. A base64 data URI of an SVG, PNG, WebP or JPEG image, as in `data:image/svg+xml;base64,PHN2Zy...`, or an `https` address. At most 65,536 characters. The web app shows it as an image, so a script in an SVG does not run. Without it, a generic mark. |
 | `types` | map of name to object | `{}` | Named shapes that expressions are type-checked against. |
@@ -190,7 +187,7 @@ connection = {
 | `team` | The team's connection. | The team's connection. |
 | `requester` | The connection of the person who started the task: the task's Created by field. | The team's connection. |
 
-A team connection is made by an owner or admin of the workspace. A person's
+A team connection is made by a workspace owner or admin. A person's
 connection is made by that person, who must be on the team, and only for an
 integration whose `actsAs` is `requester`. See
 [Integration connections](/docs/reference/roles-and-permissions#integration-connections).
@@ -268,7 +265,7 @@ The Integrations settings page shows the message at the bottom of the page.
 | Status | Message | When |
 | --- | --- | --- |
 | `400` | `A connection must act as team or requester. Received: <actsAs>` | `actsAs` is neither. |
-| `403` | `Only a workspace owner or admin can connect a team account.` | `actsAs` is `team`, and the caller is not an owner or admin of the workspace. |
+| `403` | `Only a workspace owner or admin can connect a team account.` | `actsAs` is `team`, and the caller is not a workspace owner or admin. |
 | `403` | `Outbound call to <host> blocked. <reason>` | Discovery or client registration calls a host that the deployment or the workspace does not allow. See [Requests](#requests). |
 | `403` | `Secret <NAME> is not bound to <origin>.` | The secret that `oauth2.client.secret` gives is not bound to the host of `token`. See [Bindings](/docs/reference/terraform/secret#bindings). |
 | `404` | `Team <teamId> not found.` | There is no such team, or the caller is not in its workspace. |
@@ -589,7 +586,7 @@ Mark:
 A task opens only on a line of the team whose role is `lineRole`, and only when
 the raise carries at least one mark.
 
-To start a chat with the team's agent:
+Use `opens.chat` to start a chat on behalf of a team member.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -604,9 +601,14 @@ proposals. Proposals are numbered from 1 in the order the agent made them, and
 keep their number. Without a number, the decision is on the only open
 proposal.
 
+When the team has a [named agent](/docs/agents/agents-on-your-team), the message
+goes to a thread of that agent's team chat instead, and everyone on its team can
+add to it. A tag such as `@Juno` in the message chooses the agent; without one,
+the agent that answered last answers, or the team's oldest.
+
 When no chat has one of the marks, a new chat starts on the integration's
 team, with the repositories of the team's lines, and keeps each mark of the
-raise once. A chat starts only for a member of the team, with a message or an
+raise once. A chat starts only for a team member, with a message or an
 attachment, on a harness Spotlight knows, and only when it has
 [a place to run](/docs/reference/app/tasks-runs-and-the-inbox#where-a-chat-runs).
 When a chat cannot start or continue, the integration's `chat.refused` binding
@@ -982,11 +984,9 @@ no `approval`. A tool generated from an API spec or listed by an MCP server is
 never read-only, so a replay does not have it. A replay has no built-in tools
 and no catalog tools.
 
-A replay has these tools from its station's `tools` and from the marks of its
-past task, as the run it replays had them. It calls them as no person. A tool
-that needs a person's connection fails there, and no person is asked to
-connect. A tool reads the service as it is when the replay runs, not as it was
-when the past task ran.
+A replay gets the tools available to the original run through the station’s `tools` and the task’s marks. The replay acts without a personal identity. Calls that require a personal connection fail without prompting anyone to connect.
+
+Tools read the service’s current state, which may have changed since the original run.
 
 A replay that calls a tool that changes data, as when the integration changed
 after the replay started, fails the call with
@@ -1403,10 +1403,12 @@ next one. The events are:
 | `task.opened` | A task is opened by a happening from outside Spotlight. |
 | `task.pull-request-opened` | A task's pull request is opened. |
 | `task.asked` | A task asks a person. |
+| `task.agent-replied` | A named agent says something on a task. |
 | `task.finished` | A task reaches the end of its line, or a person moves it to a completed station. |
 | `task.failed` | A run of a task fails. The task stays open, and the event can happen again for the same task. |
 | `chat.started` | A chat with marks starts. `reply.body` is `""`. |
-| `chat.dispatched` | A run is queued for a chat with marks, for its first message or for the messages that came after the last run. `reply.body` is `""`. |
+| `chat.run-assigned` | A run is queued for a chat with marks, for its first message, for the messages that came after the last run, or for work an agent starts by itself. It is not sent when the run is already over. `reply.body` is `""`. |
+| `chat.run-ended` | The run of a chat with marks is over and no other run follows, also when it was stopped, failed or could not start. It is not sent when the chat is deleted during the run. `reply.body` is `""`. What the run said comes with `chat.replied`, before or after this event. |
 | `chat.replied` | A chat with marks has something to say: the last words of a run with its open proposals, a run that could not finish, a proposal that became a task, or a dismissed proposal. |
 | `chat.refused` | A happening with `opens.chat` or `continuesChat` could not start or continue a chat, or could not reopen a task. `reply.body` says why. |
 | `chat.acknowledged` | A happening with `opens.chat` reopened a finished task that has its marks. `reply.body` is `""`. |
@@ -1418,7 +1420,7 @@ Binding:
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `action` | string | required | The action to run. It must be defined in `actions`. |
-| `to` | map of name to string | `{}` | Values the action reads in `target`. Can read `task` and `ask` for a task event, `chat` and `reply` for a chat event, `task` and `request` for an inbox request event, and `notice` for a notice event. Each value is an expression. |
+| `to` | map of name to string | `{}` | Values the action reads in `target`. Can read `task`, `ask` and `said` for a task event, `chat` and `reply` for a chat event, `task` and `request` for an inbox request event, and `notice` for a notice event. Each value is an expression. |
 | `routes` | map of name to string | `{}` | Keyed by line key. When `to` gives no `channel`, the value for the task's line is used as `target.channel`. A binding of a chat or notice event cannot have `routes`. |
 | `mark` | array of objects | `[]` | Marks kept on the task after the action succeeds. Can read `response` and `capture`. `find` is not read here. A binding of a chat or notice event cannot have `mark`. A later binding of the same event does not see these marks. |
 

@@ -2,13 +2,10 @@
 type: how-to
 icon: SquarePen
 title: Provision runners from your own platform
-description: Have Spotlight call your endpoint for each run, and start a one-run container there instead of keeping hosts running.
+description: Connect a push pool to a scheduler or serverless platform that starts containers on demand.
 ---
 
-A push pool has no hosts. For each run or check it is to serve, Spotlight calls
-an HTTPS endpoint of yours, and the endpoint starts a container that does that
-one piece of work and exits. Use it when your platform starts containers on
-demand, such as a job scheduler or a serverless container service.
+With a push pool, your platform starts a container for each run or check. Spotlight calls your HTTPS endpoint, the container does one job, and then it exits. You don’t register hosts in a push pool.
 
 Two things work differently from a host, and they decide whether a push pool
 suits a line:
@@ -82,7 +79,7 @@ Run `terraform apply`, then give the endpoint the value of
 Work from any line that does not name runners may come to this pool as well as
 to your hosts. To send a line's or a station's work here in particular, name
 one of the pool's labels on it, as in
-[Send a line's work to particular runners](/docs/hosts/place-work-on-particular-runners).
+[Choose runners for a line or station](/docs/hosts/place-work-on-particular-runners).
 To cap how many containers run at once, add `max_runs`.
 
 ## Verify each call
@@ -181,11 +178,7 @@ status as a failure. It then offers the work to the next push pool that fits,
 or, after `http-error`, `unreachable` or `expired`, tries again later, up to 5
 attempts in all. The other causes below fail the run at once.
 
-When your platform has no room, answer `429`, with `Retry-After` if you know
-when it will have room. Spotlight sends that pool few or no calls until then,
-and the work waits, or goes to another of the workspace's push pools that fit
-it. A `429` uses none of
-the 5 attempts.
+When your platform is full, return `429`. Include `Retry-After` if you know when capacity will be available. Spotlight reduces or pauses calls to that pool. Work waits or goes to another eligible push pool in the workspace. A `429` response doesn’t count toward the 5 attempts.
 
 When your platform has room but can't start this image yet, for example while it
 prepares it, answer `429` with the body

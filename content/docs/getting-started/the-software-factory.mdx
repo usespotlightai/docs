@@ -2,67 +2,35 @@
 type: concept
 icon: Lightbulb
 title: The software factory
-description: How a team's lines add up to its software factory, why Spotlight leaves the factory for each team to shape, and why a team keeps it as code.
+description: How your team designs workflows for coding agents and keeps them in version control.
 ---
 
-A team's lines together make up its software factory. Each line is a route
-that work takes through stations, and each station says which agent works
-there, what it is told, what it may use and where the work goes next. Spotlight
-runs the factory. What happens at each station, and in what order, is for the
-team to decide.
+Your team’s lines make up its **software factory**. Each line defines a route through stations. At each station, your team chooses the agent, its instructions, the tools it can use, and where the work goes next. Spotlight runs the workflow your team defines.
 
 ## Why each team shapes its own
 
-Teams build software in different ways. One triages every request before
-anyone plans it; another writes a failing test before any code. One lets agents
-run whatever they need in their container; another wants to approve each
-command. In the docs' view, a single fixed pipeline would suit one of them and
-get in the way of the rest.
+Some teams triage every request. Others start by writing a failing test. One team may let agents run commands freely inside a container, while another reviews every command first.
 
-So the parts of the factory are configuration:
+Your team can configure these choices independently.
 
-- a line's stations, and where each passes its work
-- each station's prompt, the coding tool its agent runs (its harness, such as
-  Claude Code) and the model
-- the skills a station's agents can read, and the tools they can call to reach
-  a team's own APIs
-- the rules that move a task when a check fails or a pull request is merged
-- what agents are allowed to read, edit and run
+- A [line](/docs/reference/terraform/line) defines the stations, how they pass work along, and how they react to failed checks or merged pull requests.
+- Each station selects a prompt, a harness such as Claude Code, and a model.
+- [Skills](/docs/reference/terraform/skill) provide instructions and files. [Integrations](/docs/reference/terraform/integration) give agents tools for calling your APIs.
+- A [harness profile](/docs/reference/terraform/harness-profile) controls what agents can read, edit, and run.
 
-Most of these are set on a line, in
-[`spotlight_line`](/docs/reference/terraform/line). Permissions are set in a
-[harness profile](/docs/reference/terraform/harness-profile), and skills and
-tools are defined as [skills](/docs/reference/terraform/skill) and
-[integrations](/docs/reference/terraform/integration) that a station names.
-
-A new workspace starts with two lines, Delivery and Review. They are one
-arrangement of these parts, included so the factory works before the team has
-configured anything. A team changes them once it has seen them run, or
-replaces them.
+When you create a workspace in the web app, the first team starts with Delivery and Review. Try them as they are, then adapt or replace them as you learn what your team needs.
 
 ## Why the factory is code
 
-A station's prompt and permissions decide what an agent does in a team's
-repositories. A change to them is the kind a team wants reviewed before it
-happens and traceable afterwards, like a change to the code the agents work on.
-A Terraform configuration in a repository gives both: `terraform plan` shows
-what a pull request will change in Spotlight, and the repository's history is
-the history of the factory.
+Changing a prompt or permission can change what an agent does in your repositories. Keeping the configuration alongside code lets your team review those changes before applying them. A `terraform plan` shows what a pull request would change in Spotlight. Git history shows how the workflow evolved.
 
-That is also why the web app shows the factory but doesn't change it. [Why
-configuration lives in
-Terraform](/docs/configuration/why-configuration-lives-in-terraform) covers the
-choice in full, with the alternative that was turned down and what the choice
-costs.
+The web app shows the resulting configuration. [Why configuration lives in Terraform](/docs/configuration/why-configuration-lives-in-terraform) explains the alternatives and trade-offs.
 
 ## How a factory improves
 
-A factory improves through the same kind of change. In the docs' view, the
-places where agents struggle show what to change. An agent that keeps asking
-the same question points at a prompt that leaves something open. Work that
-Code Review keeps sending back points at a station missing earlier in the
-line. A team makes the change, applies it, and the next runs show whether it
-helped.
+Repeated interruptions can point to a gap in the workflow. If an agent keeps asking the same question, the prompt may need more detail. If Code Review keeps sending work back for the same reason, an earlier station could catch the issue.
+
+After applying a change, compare subsequent runs to see whether the problem recurs.
 
 [Make the factory yours](/docs/getting-started/make-the-factory-yours) puts a
 workspace's factory into a repository and makes a first change to it.

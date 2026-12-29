@@ -2,40 +2,25 @@
 type: concept
 icon: Lightbulb
 title: Lines, stations and tasks
-description: How a task moves from station to station along a line, who decides where it goes next, and why finishing a task and moving it are separate.
+description: Follow a task through a workflow and learn who decides when it moves to the next station.
 ---
 
-Spotlight organises a team's work as lines. A line is the series of steps a
-unit of work goes through, such as triage, writing a spec, building it and
-reviewing the code. Each step is a station, and each unit of work is a task. A
-task is always at exactly one station.
+A **task** is one piece of work. A **line** defines the steps it can follow, such as triage, specification, implementation, and review. Each step is a **station**. A task is always at exactly one station.
 
-At most stations an AI coding agent does the work. The station says which
-coding tool the agent uses, such as Claude Code (Spotlight calls this the
-station's harness), what the agent is told to do (its prompt), and which tools
-and skills it may use. When a task arrives at one of these stations, an agent
-works on it. One session of an agent working on a task at a station is a run.
+At a work station, an agent starts a **run**, one session working on the task. The station specifies the program that runs the agent (its **harness**, such as Claude Code), the instructions it receives (its **prompt**), and the skills and tools it can use.
 
 ## The shape of a line
 
-Every line starts with a backlog and ends with a completed station, and no
-agent works at either. The backlog is where tasks wait until someone starts
-them. Completed is where tasks go when the line is done with them. Between the
-two are the work stations, where agents work, and each one lists the stations
-it may pass a task on to.
+A line starts at **Backlog** and ends at **Completed**. Neither station runs an agent. The work stations between them each specify where a task can go next.
 
-A workspace created in the web app starts its first team with two lines (see
-[Built-in lines](/docs/reference/built-ins/built-in-lines)). Delivery takes a
-request from Triage, through Spec and Implementation, to Code Review, which
-opens a pull request. Review looks over a pull request someone else opened. Both are
-ordinary lines: a team can change them, or create new lines the same way (see
-the [`spotlight_line`](/docs/reference/terraform/line) reference).
+When you create a workspace in the web app, the first team gets two [built-in lines](/docs/reference/built-ins/built-in-lines).
 
-Those lists of which station may pass to which give a line its shape.
-Delivery's Code Review may send a task back to Implementation or to Spec, and
-Implementation may send it back to Spec, so a line can loop back on itself
-instead of running in a straight row. Spotlight also uses
-this shape to decide [which run goes first](/docs/runs/which-run-goes-first).
+- **Delivery** takes a request through Triage, Spec, Implementation, and Code Review, which opens a pull request.
+- **Review** examines a pull request someone else opened.
+
+A task can revisit a station. For example, Code Review can send work back to Implementation or Spec, and Implementation can send it back to Spec. These routes also influence [which run starts first](/docs/runs/which-run-goes-first).
+
+Your team can edit either line or create its own with [`spotlight_line`](/docs/reference/terraform/line).
 
 ## The agent decides where the task goes next
 
@@ -70,11 +55,7 @@ an agent asks for them, or where they choose to step in.
 
 ## What travels with the task
 
-Each station's agent starts with no memory of the stations before it, so
-something has to carry the work forward. That something is the note each agent
-leaves when it passes the task on. Every note is kept on the task, and the next
-station's agent is given all of them, station by station, as what has already
-been done.
+An agent starts each station without the previous agents’ memories. Handover notes carry the context forward. Spotlight saves each note on the task and gives the next agent the full history, organized by station.
 
 Spotlight passes on these notes, not everything the earlier agents said and
 did. That record is long, and by the third station the part that matters would
@@ -102,13 +83,13 @@ the conversation.
 ## People and events move tasks too
 
 A person can start or park a task from the board, or start, park or close it
-from the task's page, and the move happens at once. Moving a task between work
+from the task page, and the move happens at once. Moving a task between work
 stations is left to its runs, because a move by hand drops the station's
 conversation and says nothing about why, while a run passes the task on with a
 note the next agent works from. A person who wants work redone says so in the
 run's chat, and the station's agent passes the task on. When a
 person does move a task, any run on it ends: a run that no host, one of
-the team's computers, has claimed yet is cancelled, and a run already
+the team's computers, has claimed yet is canceled, and a run already
 working is told to stop. If the new station has an agent, a
 new run is queued there.
 

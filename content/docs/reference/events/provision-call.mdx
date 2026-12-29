@@ -2,12 +2,10 @@
 type: reference
 icon: BookText
 title: Provision call
-description: The request Spotlight sends a push pool for each run or check, its signature and body, and how a failed call is retried.
+description: HTTPS requests Spotlight sends to provision a runner for a push pool.
 ---
 
-For each run or check a push pool is to serve, Spotlight calls the pool's
-`provision.url` to start a runner. The pool, its URL and its secret are set on
-[`spotlight_runner_pool`](/docs/reference/terraform/runner-pool).
+For each run or check assigned to a push pool, Spotlight calls `provision.url` to start a runner. The [`spotlight_runner_pool` resource](/docs/reference/terraform/runner-pool) defines the pool, endpoint, and secret.
 
 ## Request
 
@@ -19,8 +17,7 @@ webhook-timestamp: <Unix seconds>
 webhook-signature: v1,<signature>
 ```
 
-The signature is made as for a hook's [HMAC](/docs/reference/terraform/hook#hmac)
-signing, with `provision.secret` as the secret.
+Spotlight signs the request using the same [HMAC method](/docs/reference/terraform/hook#hmac) as a hook, with `provision.secret` as the signing secret.
 
 ## Body
 
@@ -93,8 +90,7 @@ When the pool names an egress in `provision.egress`:
   `SPOTLIGHT_EGRESS_PROXY_CREDENTIAL` and `traffic` from `SPOTLIGHT_EGRESS_TRAFFIC`. See
   [The spotlight command](/docs/reference/cli/spotlight-command#spotlight-runner).
 
-When it names none, `runner.egress` is null, and a run whose secrets egress injects
-is never offered to the pool.
+If the pool specifies no egress, `runner.egress` is null. Spotlight excludes this pool from runs that need egress to inject secrets.
 
 ## Failures
 

@@ -2,35 +2,23 @@
 type: reference
 icon: BookText
 title: Replayed candidates API
-description: The read-only endpoint behind Candidates on the Insights Stations tab, which answers the candidates Spotlight's searches replayed, with its period, every field it answers, who may read it, and its errors.
+description: Request parameters and response fields for candidates shown in the Stations tab.
 ---
 
-[Candidates](/docs/reference/app/insights#candidates), on the Stations tab of
-a team's Insights page, is read through this endpoint. It answers JSON, and errors are
-`application/problem+json` as on the
-[resource API](/docs/reference/api/resource-api#errors).
+The [Candidates section](/docs/reference/app/insights#candidates) of **Insights** uses this endpoint. Responses use JSON. Errors follow the [resource API format](/docs/reference/api/resource-api#errors), `application/problem+json`.
 
 ```
 GET /api/teams/{teamId}/replayed-candidates?period=30d
 ```
 
-It answers the station configs that Spotlight's
-[searches](/docs/reference/app/searches) replayed on past tasks in the period,
-by station and by replay set, each set with its
-[baseline](/docs/reference/glossary#baseline): the live config replayed. A
-success rate here is a replay's, scored by the candidate's own checks and judge
-on past tasks, and says nothing of how live runs went. A replay set contains runs,
-and a task may have more than one run in it. Success rates, their intervals
-and gains are worked out over the set's runs, each run counted once however
-many repeats of it were replayed (see [Results](/docs/reference/app/replays#results)).
-`compared` and `regressions` count the set's runs, and `scored` counts replay
-runs, repeats included.
+The response groups configurations tested by [searches](/docs/reference/app/searches) during the selected period by station and replay set. Each set includes a [baseline](/docs/reference/glossary#baseline), a replay of the live configuration. The success rate describes performance on historical tasks. It doesn’t measure live runs.
 
-An `interval` is `{ rate, low, high }`: the success rate with its 95% interval.
-A gain is `{ gain, low, high, significance, minGain, tasks }`: the gain and
-its 95% interval as shares, `better`, `worse` or `within-noise` as in
-[Gains](/docs/reference/app/replays#gains), the line's `min_gain`, and the
-runs compared.
+The metrics use two different counts.
+
+- `compared` and `regressions` count original runs in the set. Success rates, intervals, and gains count each original run once, regardless of repeats. See [Results](/docs/reference/app/replays#results).
+- `scored` counts replay runs, including repeats.
+
+An `interval` contains `{ rate, low, high }`, the success rate and its 95% interval. A gain contains `{ gain, low, high, significance, minGain, tasks }`. The gain and 95% bounds are shares. The remaining fields report [significance](/docs/reference/app/replays#gains) (`better`, `worse`, or `within-noise`), the line’s `min_gain`, and the number of runs compared.
 
 ## Parameters
 
@@ -43,8 +31,7 @@ A candidate is answered when its search started in the period. Candidates of
 answer are left out, and the live config is answered only as each set's `baseline`. A set's
 `health` and `baseline` are current, whatever the period.
 
-The endpoint reads the team's newest 500 replays started in the period. When
-there were more, it answers `truncated: true` and leaves out the oldest.
+The endpoint returns up to 500 of the team’s most recent replays started during the period. If more qualify, it omits the oldest and sets `truncated: true`.
 
 ## Answer
 

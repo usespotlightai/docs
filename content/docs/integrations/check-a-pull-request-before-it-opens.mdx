@@ -2,11 +2,10 @@
 type: how-to
 icon: SquarePen
 title: Check or block a pull request before it opens
-description: Send a pull request an agent is about to open to your own endpoint, and stop it when the endpoint denies it.
+description: Run a review service before an agent opens a pull request that changes database migrations.
 ---
 
-The example sends any pull request that touches database migrations to a
-DBA's review service before the agent opens it. You need:
+This example sends pull requests that touch database migrations to a database administrator’s review service. The check runs before the agent opens the pull request. Set up the following first.
 
 - Terraform set up with the Spotlight provider, using a token that has the
   `configure` scope. See
@@ -123,11 +122,9 @@ with a 2xx and a JSON body that has a `deny` string, the reason:
 
 ## Check a denial
 
-Have an agent open a pull request that touches `db/migrations/` while your
-endpoint denies it. No pull request is opened. The agent's `pull-request` call
-fails with `A hook blocked the pull request. No pull request was opened.`
-followed by `Hook migrations-need-a-dba denied the event. Reason:` and your reason, and the
-agent carries on from that answer.
+To test the denial path, configure your endpoint to deny the request. Ask the agent to open a pull request that changes `db/migrations/`. Verify that no pull request opens.
+
+The `pull-request` call should fail with `A hook blocked the pull request. No pull request was opened.` followed by `Hook migrations-need-a-dba denied the event. Reason:` and the reason your endpoint supplied. The agent continues with that feedback.
 
 ## Related
 

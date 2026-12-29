@@ -1,51 +1,29 @@
 ---
 type: concept
 icon: Lightbulb
-title: Why a search holds tasks out
-description: Why a search for a better station config keeps some of its tasks from its agent, what its agent learns from a failed run, why it keeps a frontier of candidates, why it stops to look into a stall, what it may change, and how its budget is spent.
+title: Why a search sets tasks aside
+description: Why a search needs tasks the proposing agent hasn’t learned from.
 ---
 
-A [replay](/docs/improvement/why-changes-are-replayed-on-past-tasks) answers
-one question: does this change do better than the station as it is, on these
-tasks? A search puts that question many times over. An agent reads how the station's
-past runs went, proposes a changed config, sees how that config did when
-replayed, and proposes again. Each round learns from the one before.
+A [replay](/docs/improvement/why-changes-are-replayed-on-past-tasks) compares a proposed configuration with the live station on the same tasks. A search repeats that comparison. The agent studies past runs, proposes a configuration, sees its results, and tries again. Each round gives it more information about those particular tasks.
 
-That loop has a known way of going wrong, and most of a search's design is
-there to catch it.
+The risk is **overfitting**. A candidate may look better on the examples the agent studied without improving real work.
 
 ## Fitting the tasks it sees
 
-An agent that sees which tasks a candidate failed, and why, will propose the
-next candidate to pass those tasks. After a few rounds the best candidate may
-mention a file name from one task, or a test from another, and score well on
-exactly the tasks it was tuned on. On the next real task it does no better
-than before. This is overfitting: a result that describes the tasks it was
-measured on, and nothing else.
+Suppose an agent notices that a candidate missed a file in one task and a test in another. Adding those exact names to the prompt might fix both examples. It tells you little about how the agent will handle a new repository.
 
-The more rounds a search runs, the more its scores on the tasks the agent saw
-flatter its candidates. Those scores still rank the candidates against each
-other, but they can no longer say how a candidate does on work the station
-has not seen.
+Each round gives the agent more chances to tune a candidate to familiar tasks. Those scores can still rank candidates on the search tasks. Estimating how they’ll perform on new work requires a separate set of tasks.
 
 ## Tasks the agent never sees
 
-So a search splits its replay set before it starts. About 30% of the set's
-tasks are held out: the agent never sees them, and the candidates are never
-replayed on them while the search runs. The rest are the searched tasks, the
-ones the agent studies and every candidate is replayed on.
+Before the search begins, Spotlight reserves about 30% of the tasks for the final comparison. It replays the live configuration on the whole set to establish a baseline.
 
-The agent is not told which tasks are held out, only how many. `spotlight
-history` in its run leaves out the held-out tasks' runs and their results,
-and it cannot read their traces. When a stalled search looks into why its
-tasks fail, it looks only at searched tasks. Team memories stay out of a search
-altogether: its agent can neither recall nor propose one.
-Once the search stops searching, the best candidates are replayed on the
-held-out tasks, and those scores are the ones to trust. Each score, and each
-candidate's gain over the live config, comes with a range; see
-[Every result comes with a range](/docs/improvement/why-changes-are-replayed-on-past-tasks#every-result-comes-with-a-range).
+During each iteration, the agent studies the remaining tasks and tests candidates on them. It knows how many tasks Spotlight reserved. It can’t see their traces, and `spotlight history` omits their runs and results. Even when a search stalls, the agent can investigate only the tasks it has seen. It can’t recall or propose team memories during a search.
 
-A few choices follow from this.
+Once the agent finishes proposing changes, Spotlight tests the strongest candidates on the reserved tasks. Compare their scores with the live baseline on those same tasks. [Each result includes a range](/docs/improvement/why-changes-are-replayed-on-past-tasks#every-result-comes-with-a-range) that shows the uncertainty in the score and the estimated gain.
+
+Several rules keep the comparison useful.
 
 - The split is by task, not by run. If a set contains two runs of one task, both
   land on the same side, so nothing about a held-out task leaks through a run
@@ -62,23 +40,16 @@ A few choices follow from this.
   would rest on a single task, or the agent would have almost nothing to learn
   from.
 - Only the best candidates are replayed on the held-out tasks, up to as many
-  as one iteration may propose. In the docs' view, replaying every candidate
+  as one iteration may propose. Replaying every candidate
   there would cost the most, and a score on held-out tasks is only worth having
   for a candidate that might go forward.
-- The station's live config is replayed on the whole set at the start, so it
-  has a held-out score to compare with from the beginning. The same replay
-  becomes the set's baseline.
 
-When a candidate's gain over the live config reads Better on the searched
-tasks but not on the held-out ones, the search marks it "Likely overfit".
-That is the pattern overfitting leaves: the gain showed on the tasks the agent
-tuned against and did not reach the tasks it never saw. With fewer than 5
-held-out tasks scored on both sides, the held-out gain cannot tell either way,
-so the search marks the candidate "Overfit unknown" instead. Spotlight opens
-no pull request for a candidate with either mark. A held-out gain rests on few
-tasks and can read Within noise for a candidate that does help. In the docs'
-view, a missed gain costs less than a change that helps only on the tasks the
-agent saw: the next search can find the gain again on fresh tasks.
+A gain on familiar tasks may disappear on new ones. Spotlight flags two cases.
+
+- **Likely overfit** means the candidate scored **Better** against the live configuration on the search tasks but didn’t repeat that result on held-out tasks.
+- **Overfit unknown** means fewer than 5 held-out tasks received scores on both sides. That leaves too little evidence to assess overfitting.
+
+Neither result leads to a pull request. With a small sample, even a useful change can fall **Within noise**. A later search can test it again with fresh tasks.
 
 ## What the agent learns from a failed run
 
@@ -115,7 +86,7 @@ that succeeds most, held-out score first. Aiming for the same success for
 less, the search keeps out of its frontier, its held-out replays and its best
 every candidate whose gain over the live config does not read Better or Within
 noise, and ranks the rest by what a run costs. Only candidates cheaper than
-the live config are then replayed on the held-out tasks: in the docs' view, a
+the live config are then replayed on the held-out tasks: a
 candidate that costs as much has nothing to offer such a search. The best is then the
 cheapest.
 
@@ -137,12 +108,11 @@ What it may not change falls into three groups.
 
 - How it is scored. A replay scores a candidate by the station's own check and
   judge. A search that could loosen the check or rewrite the judge's claims
-  could pass by lowering the bar. In the docs' view, a search must
+  could pass by lowering the bar. A search must
   be measured against a bar it cannot move.
 - How tasks flow. Which stations a run may hand a task on to and whether it
   may finish a task shape the whole line, and the station's key, name and
-  kind identify it there. A change to them is a change to the line, which in
-  the docs' view a person should design.
+  kind identify it there. A change to them is a change to the line, which the team should design.
 - Where it runs and what is watched. The station's runners and its alerts are
   left as they are: they say where work is placed and what the team is told,
   and neither makes a run better.
@@ -154,7 +124,7 @@ every candidate is a change to that block.
 
 Some tasks fail for reasons no station config can reach: the task is unclear
 or requires something impossible, the judge's claims fail good work, the
-check is flaky, or the run broke around the work. In the docs' view, more
+check is flaky, or the run broke around the work. More
 iterations against such tasks spend the budget and find nothing, and an agent
 pushed to beat them anyway is pushed to fit them.
 
@@ -187,11 +157,7 @@ set, each candidate's covers the searched runs, and each held-out replay the
 held-out runs. If the share would be under 0.01 in the ceiling's currency,
 Spotlight does not start the search, and records that the ceiling is too low.
 
-Before each iteration, the search checks that what it has spent, plus what the
-held-out replays will need, plus one more iteration, still fits under the
-ceiling. If not, it stops searching and moves on to the held-out replays. So a
-search stops early rather than overspend, and the held-out check it ends with
-has its share set aside from the start.
+The search reserves enough budget for the held-out replays from the start. Before each iteration, it adds the cost of another iteration to the amount already spent and the reserved budget. If the total would exceed the ceiling, it ends the search phase and starts the held-out replays.
 
 Some spend comes back without a price, as for a harness that reports no cost,
 or in another currency than the ceiling's. A run's spend includes what its

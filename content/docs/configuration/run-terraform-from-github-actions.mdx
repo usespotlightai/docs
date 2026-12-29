@@ -2,13 +2,10 @@
 type: how-to
 icon: SquarePen
 title: Run Terraform from GitHub Actions without a stored token
-description: Plan pull requests and apply the main branch from GitHub Actions, with each job exchanging its GitHub OIDC token for a short-lived workspace token.
+description: Exchange GitHub OIDC tokens for temporary workspace access to plan pull requests and apply changes from main.
 ---
 
-If the setup skill wrote your configuration, its pull request already does
-this. It adds the trusts `github-pull-requests` and `github-apply` and
-`.github/workflows/spotlight.yml`, and lists the repository variables. See
-[Let your agent write your team's first Terraform](/docs/configuration/let-the-agent-write-your-first-terraform#apply-it-once).
+If you used the setup skill, check its pull request first. It includes the `github-pull-requests` and `github-apply` trusts, the `.github/workflows/spotlight.yml` workflow, and a list of repository variables. Follow the [first apply instructions](/docs/configuration/let-the-agent-write-your-first-terraform#apply-it-once) to activate them.
 
 Follow this page for configuration that the setup skill did not write.
 
@@ -28,9 +25,7 @@ The examples use the repository `acme/platform` and the workspace `acme`.
 
 ## Create the trusts
 
-CI cannot create the trusts it signs in through. Keep them in a small Terraform
-root of their own, apart from the configuration CI applies, and apply it by hand
-once, logged in as yourself.
+Create the trusts before the first CI run. CI needs them to sign in, so it can’t create them itself. Define them in a separate Terraform root and apply it once with your own credentials.
 
 <Steps>
 <Step>
@@ -77,8 +72,8 @@ environment that a workflow names first with no protection.
 </Step>
 <Step>
 
-[Log in from the command line](/docs/administration/log-in-from-the-command-line)
-as an owner or admin of the workspace. On a [self-hosted Spotlight](/docs/reference/glossary#spotlight-address),
+[Sign in from the command line](/docs/administration/log-in-from-the-command-line)
+as a workspace owner or admin. On a [self-hosted Spotlight](/docs/reference/glossary#spotlight-address),
 add `--url` with your deployment's address.
 
 ```bash
@@ -103,7 +98,7 @@ Note the two trust ids the output prints.
 </Step>
 </Steps>
 
-To change a trust later, log in again if your login has ended, and apply this
+To change a trust later, sign in again if your login has ended, and apply this
 root again.
 
 A script that sets up the trusts with no person present can use a

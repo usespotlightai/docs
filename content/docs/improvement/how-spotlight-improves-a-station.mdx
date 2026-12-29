@@ -2,37 +2,22 @@
 type: concept
 icon: Lightbulb
 title: How Spotlight improves a station
-description: What a team sets up once, how a person asks for a test of a change, how Spotlight keeps a replay set and searches for a better config of each work station, which candidate becomes a config pull request, what happens to that pull request and how its outcome is measured, and when the inbox asks a person to act.
+description: How Spotlight tests changes to a station’s prompt, model, skills, or tools before your team reviews them.
 ---
 
-A work station gets better when its config gets better: its prompt, its model,
-its skills, its tools. Spotlight looks for those changes itself. It keeps a set
-of the station's past runs, has an agent propose changed configs, replays each
-one on those runs, and opens a pull request for a config that did better. A
-person merges or closes the pull request. Nothing changes at the station
-before that.
+Spotlight uses past runs to test whether a different station configuration would work better. An agent proposes changes and Spotlight replays them on the same set of runs. If a candidate performs better, Spotlight opens a pull request.
 
-A person does three things in this loop, and can do a fourth:
+Your team decides whether to merge or close it. Opening the pull request leaves the live station unchanged.
 
-- Set it up once, in the line's Terraform.
-- Merge or close the config pull requests that Spotlight opens.
-- Fix a setting when the inbox asks for it.
-- Ask for a test of a change, from a chat with the agent about the station.
+Your team sets up the line in Terraform, reviews the pull requests Spotlight opens, and fixes settings flagged in **Inbox**. You can also ask the agent to test a specific change in a station chat.
 
-Everything else happens without a person. This page explains each part and the
-reasons for it. The rules and texts are in
-[Searches](/docs/reference/app/searches),
-[Replays](/docs/reference/app/replays) and the line's
-[`search` block](/docs/reference/terraform/line#search-fields).
+For the exact rules, see [Searches](/docs/reference/app/searches), [Replays](/docs/reference/app/replays), and the line’s [`search` block](/docs/reference/terraform/line#search-fields).
 
 ## Set it up once
 
-Automatic improvement is on by default. A line without a `search` block
-searches each of its work stations with the defaults. The judge scores every
-replay against the change people accepted for its task, so a station needs no
-setup to be scored. A station's `check` and its
-[judge's claims](/docs/improvement/add-claims-to-a-stations-judge) add to
-that score. Three things decide whether a search can give a result:
+Automatic improvement is on by default. Without a `search` block, Spotlight uses the default policy for each work station. The judge compares each replay with the change reviewers accepted for that task. A station’s `check` and [judge claims](/docs/improvement/add-claims-to-a-stations-judge) can add criteria to that comparison.
+
+Three settings determine whether a search can produce a result.
 
 - The team has a [`spotlight_team_judge`](/docs/reference/terraform/team-judge).
   Spotlight has no default judge. Without one, judging is held, and
@@ -48,10 +33,7 @@ that score. Three things decide whether a search can give a result:
   `medium`. Set `monthly_ceiling` to at least 150 plus 75 for each work
   station, so a first calibration and one search fit.
 
-With `enabled = false` on the line or on a station, Spotlight does not search
-it, and a search of it that runs stops when the change is applied. The
-station's Overview shows its policy as "Automatic improvement". See
-[Automatic improvement card](/docs/reference/app/searches#automatic-improvement-card).
+Setting `enabled = false` on a line or station stops active searches for it when you apply the change and prevents new ones. To check the policy, open the [Automatic improvement card](/docs/reference/app/searches#automatic-improvement-card) on the station’s **Overview**.
 
 ## The replay set Spotlight keeps
 
@@ -86,7 +68,7 @@ waits for its baseline. A set that changed while a search used it would make
 the search's scores meaningless, because the candidates would not all have
 been replayed on the same tasks.
 
-In the docs' view, a set that people choose by hand goes stale: the tasks of
+A set that people choose by hand goes stale: the tasks of
 last quarter stay in it, and the tasks of this week never come in. A set that
 follows the station's own runs measures a config against the work the station
 does now. The same set is what the line's
@@ -100,7 +82,7 @@ does not pass.
 A search is a series of iterations. In each one, an agent reads how the
 station's past runs went and proposes changed configs, called candidates, and
 Spotlight replays each candidate on the set. See
-[Why a search holds tasks out](/docs/improvement/why-a-search-holds-tasks-out)
+[Why a search sets tasks aside](/docs/improvement/why-a-search-holds-tasks-out)
 for how a search is built.
 
 Spotlight starts a search of a work station for three reasons:
@@ -164,7 +146,7 @@ says what to fix. See [Skip reasons](/docs/reference/app/searches#skip-reasons)
 for every reason and its text.
 
 A skip costs nothing. A search on a set that cannot tell configs apart costs
-money and can report a gain that is only chance. In the docs' view, a skip that
+money and can report a gain that is only chance. A skip that
 names its reason is more useful than such a result, and a notice only for what
 a person must fix keeps the inbox worth reading.
 
@@ -190,11 +172,9 @@ The held-out tasks decide, because the agent never saw them. A gain on the
 searched tasks alone can come from a config that fits those tasks and nothing
 else. See [Overfit](/docs/reference/app/searches#overfit).
 
-When a candidate meets the rules, Spotlight edits the station's block in the
-line's Terraform, commits it to a branch of its own, and opens a config pull
-request. The team gets an inbox notice that links to it on GitHub and to the
-station. When no candidate meets the rules, a search that the schedule or an
-alert started ends with no pull request and no notice.
+When a candidate qualifies, Spotlight edits the station’s Terraform block on a new branch and opens a configuration pull request. The team receives an Inbox notice with links to the station and the pull request on GitHub.
+
+If a scheduled or alert-triggered search finds no qualifying candidate, it ends without opening a pull request or sending a notice.
 
 The pull request notices go to the team, whoever asked for the search. A
 person who asked for a test gets a notice of their own when their change did
@@ -241,7 +221,7 @@ closes from GitHub's webhooks, and also reads the state of each open pull
 request from GitHub every 6 hours, in case a webhook did not arrive.
 
 A merged pull request and a pull request closed as stale send no inbox notice.
-In the docs' view, the person who merged it, or who changed the line, knows
+The person who merged it, or who changed the line, knows
 already. See
 [Config pull request states](/docs/reference/app/searches#config-pull-request-states).
 
@@ -292,7 +272,7 @@ A person can change the search policy in the line's Terraform at any
 time: turn it off, change its ceilings, period or cooldown, or set the search
 agent, iterations, repeats or aim for a station.
 
-Nobody picks a candidate by hand. In the docs' view, a fixed rule for which
+Nobody picks a candidate by hand. A fixed rule for which
 candidate goes forward keeps each pull request comparable with the next, and
 the review of the pull request remains the place where a person decides. The
 one exception is a candidate a search left to a person
@@ -305,7 +285,7 @@ gives the reasons the repository stays the record.
 
 ## Related
 
-- [Why a search holds tasks out](/docs/improvement/why-a-search-holds-tasks-out)
+- [Why a search sets tasks aside](/docs/improvement/why-a-search-holds-tasks-out)
 - [Why changes are replayed on past tasks](/docs/improvement/why-changes-are-replayed-on-past-tasks)
 - [Why every config change gets an outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict)
 - [Searches](/docs/reference/app/searches)
