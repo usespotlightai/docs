@@ -19,7 +19,7 @@ A task occupies one station on a line at a time. Agents work on the task during 
 | Assignee | The person responsible for answering the task’s questions in **Inbox**. Tasks you create go to you. For a task opened by a happening, Spotlight checks `opens.assignBy.email` first, then the line’s [`defaultAssignee`](/docs/reference/terraform/line#line-fields). If neither identifies a member, the task remains unassigned. See [Questions for the team](#questions-for-the-team). |
 | Followers | Everyone who authored or co-authored a note in the task’s conversation. See [Following](#following). |
 | Created by | The creator’s name for tasks created by a person. |
-| Maintenance pattern | On a [maintenance task](/docs/reference/glossary#maintenance-task) only: the summary of the pattern it was filed to fix, linked to the pattern's page. Hovering shows `Fixes a mistake people corrected: <n> corrections on <m> tasks`. |
+| Maintenance pattern | On a [maintenance task](/docs/reference/glossary#maintenance-task) only: the summary of the pattern it was filed to fix, linked to the pattern's page. Hovering shows `Fix for a recurring issue: <n> corrections on <m> tasks`. |
 | Attachments | Files given with the task. See [Attachments](#attachments). |
 | Pull request | The pull request the task opened, or the one it reviews. |
 | Marks | The handles the task is known by outside Spotlight. See [GitHub events](/docs/reference/events/github-events#marks). |
@@ -265,8 +265,8 @@ and the next run or attempt of the task starts with the line
 `These background tasks stopped when your last sandbox stopped: <tasks>. Run them again if you still need them.`
 
 A run's steps show the wait as "Waited for", a turn that the agent started by
-itself as "Continued automatically", the reminder as "Reminded the agent to hand
-over", background work that stopped as "Stopped", and each Claude Code
+itself as "Continued automatically", the reminder as "Reminded",
+background work that stopped as "Stopped", and each Claude Code
 subagent as one "Delegated" step with what the subagent was asked, what it
 did, and its answer.
 
@@ -286,7 +286,7 @@ command or description.
 
 | Mover | How | Placed | Effect |
 | --- | --- | --- | --- |
-| Person | Dragging on the board, the selection bar's "Move to", or the task's "Station" property. Only from the backlog to a work station, from a work station to the backlog, from anywhere to the completed station, or within one station. Any other move is denied with `422` and `Can’t move the task from <from> to <to>. <reason>`, where `<reason>` is `Completed tasks can’t be moved.` or `Only runs move a task between work stations.` | Below the task it is dropped under (`afterTaskId`), or at the top. | A `passed` note `Moved to <Station>.` is written. |
+| Person | Dragging on the board, the selection bar's "Move to", or the task's "Station" property. Only from the backlog to a work station, from a work station to the backlog, from anywhere to the completed station, or within one station. Any other move is denied with `422` and `Can’t move the task from <from> to <to>. <reason>`, where `<reason>` is `Completed tasks can’t be moved.` or `Only runs can move tasks between active stations. You can send a finished task back to an earlier station or to a destination configured for its current station.` | Below the task it is dropped under (`afterTaskId`), or at the top. | A `passed` note `Moved to <Station>.` is written. |
 | Reaction | A happening that a line's reaction names, when the task has no current run. See [`spotlight_line`](/docs/reference/terraform/line). | At the top of the station. | A `passed` note in the world voice, carrying the happening's message, or else its summary. |
 | Deferred move | The run that worked on the task when a reaction became a deferred move ends other than by passing the task on. | At the top of the station. | A `passed` note in the station voice, `Moved to <Station> when the run ended. An event arrived while the run was in progress.`, followed by the run's note if it gave one; for a failure or a lost runner, that ending's note with its failure; for a missing outcome, that ending's note; for a console stop, `A person stopped the run.` |
 
@@ -1105,10 +1105,11 @@ assigns it to that person.
 The row and the item look the same as for the assignee. The first member who
 answers the conversation or resolves it becomes the task's assignee. Only a
 team member can be assigned, so an answer or a resolve from anyone else
-fails with `403`, `Task <id> waits for its team. The first answer assigns the
-task, so only a member of the team can answer it. Workspace admins who are not
-on the team cannot.` A resolve says `Resolving it assigns the task, so only a
-member of the team can resolve it.` in place of the middle sentence. A workspace owner or admin who is not on the team
+fails with `403`, `Task <id>: Only team members can reply. The first reply
+assigns the task to the sender. Workspace admins must also be team members.` A
+resolve says `Only team members can resolve this request. Resolving it assigns
+the task to you.` in place of the first two sentences. A workspace owner or
+admin who is not on the team
 can still message the task's runs, move the task, assign it to a member, and
 drive or resume a hold (see
 [Team access](/docs/reference/roles-and-permissions#team-access)). A message
@@ -1116,7 +1117,7 @@ that would put the task on hold assigns it too, so from them it fails with
 `403`, `Task <id>: Only team members can send messages. Sending a message puts the task on hold and assigns it to you. Workspace admins must also be team members.` A message
 on the run page that answers the conversation counts as an answer, under the
 same rules: on a task with no assignee it fails from a person who is not a
-team member with `403`, `Task <id> waits for its team. The first answer assigns the task, so only a member of the team can answer it. Workspace admins who are not on the team cannot.`,
+team member with `403`, `Task <id>: Only team members can reply. The first reply assigns the task to the sender. Workspace admins must also be team members.`,
 and it fails with `409` once another person is the assignee. A reply in the task's Slack thread that answers
 it assigns the task to the member that Spotlight matches to the reply, if there
 is one. The conversation then leaves the inboxes of the other members, unless
@@ -1166,7 +1167,7 @@ the [searches](/docs/reference/app/searches#notices) of the team's stations. Not
 | --- | --- | --- | --- |
 | Spotlight opens a config pull request | `ended` | `Spotlight opened a config pull request for the <station> station` | "Review the pull request", to the pull request on GitHub, and "Open the station" |
 | A config pull request could not be opened | `ended` | `Couldn’t open the configuration pull request for the <station> station` | "Open the station" |
-| A search ends with no pull request after it stalled on causes outside the config | `advice` | `The search of the <station> station stalled on causes outside the config` | "Open the station" |
+| A search ends with no pull request after it stalled on causes outside the config | `advice` | `Issues outside the configuration blocked the search for the <station> station` | "Open the station" |
 | A search that the reader requested a candidate of picks no candidate | `ended` | `Spotlight did not open a config pull request for the <station> station` | "Open the station" |
 | A search that the reader requested a candidate of opens a pull request for another candidate | `ended` | `Spotlight opened a config pull request for another candidate of the <station> station` | "Open the station" |
 | A search that the reader requested a candidate of stops before a result | `ended` | `Search stopped before producing a result for the <station> station` | "Open the station" |
@@ -1367,9 +1368,12 @@ The item shows:
 | Part | Shows |
 | --- | --- |
 | Heading | `Alert fired at <station>`, with the day it fired. |
-| Reading | What the runs did, then the alert rule, with cost in the currency of the station's runs. For a rate, `<value> of the last <over> runs <did>.`, where `<did>` is "were sent back", "were accepted", "were merged", "failed" or "failed their checks". For cost, `The last <over> runs cost <value> each on average.` For `risesBy` and `fallsBy`, the comparison follows before the full stop: `, up from <value> in the <over> before`, or `down from` or `the same as`. Then `The alert is set at a <change>-point rise.` (or `fall`), `a rise of <threshold>` for cost, or `The alert is set at above <threshold>.` (or `below`). With `over` set to 1, `the last run` and `the one before`, with "was sent back", "was accepted", "was merged", "failed" or "failed its checks", and `The last run cost <value>` for cost. |
-| Recovery | `The station has been back under the threshold since <day>.`, or `over` in place of `under` for `fallsBy` and `below`, once the alert has resolved. |
-| Chart | The measure over the `over` measured runs up to each run, from 2 × `over` runs before the run that fired it to `over` runs after. Its legend names "Alert level" with the threshold, for `above` and `below`; "Before" with the measure over the runs before, for `risesBy` and `fallsBy`; and "The run it fired at". It is drawn from the station's latest 500 runs; without that run among them, it reads `There is no chart to show. The runs behind this alert are deleted.` |
+| State | `Firing since <day>`, or once the alert has resolved, `Back under the <level> alert level since <day>`, with `over` in place of `under` for `fallsBy` and `below`. For `risesBy` and `fallsBy` it reads `Back under the alert since <day>` or `Back over the alert since <day>`. |
+| Measure | For a rate, `<value> of the last <over> runs`. For cost, `<value> each on average over the last <over> runs`, in the currency of the station's runs. With `over` set to 1, `<value> of the last run` or `<value> for the last run`. |
+| Timed out | For the failed rate, `<n> runs`, when any of them timed out. |
+| Before | For `risesBy` and `fallsBy`, `<value> over the <over> runs before`. |
+| Alert | The alert rule. |
+| Chart | The measure over the `over` measured runs up to each run, from 2 × `over` runs before the run that fired it to `over` runs after. A line marks the alert level for `above` and `below`, or the measure over the runs before for `risesBy` and `fallsBy`. Hovering over a run shows when it ended, the measure, "Alert level" or "Before" with its value, and "Fired here" on the run that fired it. It is drawn from the station's latest 500 runs; without that run among them, it reads `The runs associated with this alert have been deleted.` |
 | Links | "Open the station", which opens its page; "Open in Insights", which opens the [Stations tab](/docs/reference/app/insights#runs) at the station's row, `#station-<stationId>`, over the shortest period that covers the day it fired; and "Improve", while the station is on one of the team's lines, which opens a new private chat with the station attached. |
 
 ### Requests to connect
@@ -1448,9 +1452,9 @@ rule for it as well as the team's. Of the two, the stricter wins:
 
 | Team | Person | Result |
 | --- | --- | --- |
-| Runs without asking | Allow | The call runs. |
+| Runs without asking | Team default | The call runs. |
 | Runs without asking | Ask me first | The call waits, and only that person can approve it. The ask reads `<Name> wants to approve each call made with their <Integration> connection.`, with `The person` when the person has no name. |
-| Needs approval | Allow | The call waits, and the task's assignee can approve it. |
+| Needs approval | Team default | The call waits, and the task's assignee can approve it. |
 | Needs approval | Ask me first | The call waits with the team's reason, and only that person can approve it. |
 | Either | Block | The call never runs. The call fails with `<tool> was not used, so nothing was sent: <person> blocks it on calls made with their connection.`, or `the person it acts as` in place of `<person>` when the person has no name. |
 
@@ -1609,8 +1613,8 @@ The pull request shows in the chat as a card:
 
 | State | Card title | What the card offers |
 | --- | --- | --- |
-| On hold for the chat | On hold for this chat | "Open task", and "Send to line" |
-| The line has the task | Handed to the line | "Open task" |
+| On hold for the chat | Send this task to the line? | "Open task", and "Send to line" |
+| The line has the task | Sent to line | "Open task" |
 | The task completed | Task completed | "Open task" |
 | The task was deleted | Task deleted | Nothing |
 
