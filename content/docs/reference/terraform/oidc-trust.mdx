@@ -2,20 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_oidc_trust
-description: The fields of an OIDC trust, the workloads it matches, and the exchange that issues short-lived workspace tokens through it.
+description: Trust settings for exchanging a workload’s OIDC token for temporary workspace access.
 ---
 
-The `spotlight_oidc_trust` resource, and the API's `oidc-trust` kind: a trust
-that lets a CI job or another workload exchange the OIDC token its platform
-issues for a short-lived
-[workspace token](/docs/reference/api/workspace-token), so no key is stored.
+`spotlight_oidc_trust` lets a CI job or another workload exchange its platform-issued OIDC token for a short-lived [workspace token](/docs/reference/api/workspace-token). The workload doesn’t need a stored key. The API kind is `oidc-trust`.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `oidc-trust` | `/api/v1/resources/workspaces/{workspaceId}/oidc-trusts` | `spotlight_oidc_trust` | `<key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -38,7 +34,7 @@ resource "spotlight_oidc_trust" "github_main" {
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `key` | string | required | Lowercase words joined by dashes, at most 64 characters. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `key` | string | required | Up to 64 characters. Use lowercase words separated by hyphens. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `issuer` | string | required | The issuer the workload's token must name in `iss`. `https`, or `http` only for `localhost`, `127.0.0.1` or `[::1]`. No query, fragment or credentials. At most 255 characters. A `localhost` or `127.0.0.1` issuer needs `SPOTLIGHT_OUTBOUND_ALLOW_LOOPBACK` set to `true` and the issuer's host in `SPOTLIGHT_OUTBOUND_ALLOWED_HOSTS`. |
 | `audience` | string | `spotlight` | A value the token's `aud` must contain. One word, at most 255 characters. |
 | `subject` | string | required | A pattern the token's `sub` must match. See [patterns](#patterns). |
@@ -134,7 +130,9 @@ A `200` response:
 | `scopes` | array of strings | The trust's scopes. |
 | `expiresAt` | string | An RFC 3339 time. After this time, Spotlight does not accept the token. |
 
-Every failed exchange gets `401` with `Spotlight did not accept the exchange. Possible causes: an unknown trust, a token its issuer did not sign for the trust's audience, a workload the trust does not match, or a deleted workspace`.
+Every failed exchange returns `401` with the same message.
+
+`Spotlight did not accept the exchange. Possible causes: an unknown trust, a token its issuer did not sign for the trust's audience, a workload the trust does not match, or a deleted workspace`
 
 Each exchange is recorded as a
 [configuration change](/docs/reference/api/resource-api#configuration-changes): a

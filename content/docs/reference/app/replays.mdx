@@ -2,19 +2,12 @@
 type: reference
 icon: BookText
 title: Replays
-description: How Spotlight keeps and refreshes a station's replay set, what a set is made of, task results and their reasons, judging against the accepted change, the judge's `guidance` field, success with its range, gains, side-by-side judging, a set's health, calibration, the replay with the answer, regressions, why a run cannot be replayed, dropping a run, spend and ceilings, and how a replay run differs from a task run.
+description: How Spotlight selects past runs, scores candidates, and refreshes a station’s replay set.
 ---
 
-A [replay](/docs/reference/glossary#replay) runs a work station's past task
-runs again under a [candidate](/docs/reference/glossary#candidate) config,
-and scores each one. Spotlight keeps one replay set for each work station and
-[refreshes it](#how-spotlight-keeps-the-set) from the station's runs.
-Spotlight starts replays for a
-[search](/docs/reference/app/searches), for a
-[replay check](/docs/reference/api/replay-checks) of a planned change, and for
-the set's [replay with the answer](#replay-with-the-answer). A person can start
-a [calibration](#calibration). See
-[How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station#the-replay-set-spotlight-keeps).
+A [replay](/docs/reference/glossary#replay) repeats past runs with a [candidate configuration](/docs/reference/glossary#candidate) and scores each result. Spotlight maintains one replay set per work station and [refreshes it](#how-spotlight-keeps-the-set) from that station’s runs.
+
+Spotlight starts replays for [searches](/docs/reference/app/searches), [checks of planned changes](/docs/reference/api/replay-checks), and the set’s [replay with the answer](#replay-with-the-answer). You can also start a [calibration](#calibration). See [how Spotlight uses replay sets](/docs/improvement/how-spotlight-improves-a-station#the-replay-set-spotlight-keeps).
 
 The app has no page for a replay or a replay run. The
 [Activity tab](/docs/reference/app/tasks-runs-and-the-inbox#activity-tab) of a
@@ -58,12 +51,9 @@ of holding for a correction, sending back, accepting, parking and starting count
 
 ## How Spotlight keeps the set
 
-Spotlight creates a work station's replay set, empty, when a run of the
-station first ends, and keeps that one set for the station's life. Nobody
-creates, renames or deletes a set, or adds runs to it. A person can only
-[drop a run](#drop-a-run).
+Spotlight creates an empty replay set when the station’s first run ends. The same set lasts for the station’s lifetime. You can’t create, rename, or delete it, or add runs to it. You can only [drop a run](#drop-a-run).
 
-A refresh reads the station's 200 newest ended task runs and changes the set:
+A refresh considers the station’s 200 most recent finished task runs.
 
 | Change | Which runs |
 | --- | --- |
@@ -72,27 +62,21 @@ A refresh reads the station's 200 newest ended task runs and changes the set:
 | Adds | Up to 30 runs in the set in all: the station's first run of each task that has no run in the set, when it can be replayed, ended within 90 days, was not dropped, and its task has an accepted change at the station. A task that a reflection blamed on the task itself is not added. |
 | Trades | In a full set, the oldest runs of the most common outcome for new runs of an outcome the set has too few of, while that evens the set out. |
 
-Runs are added one at a time: the outcome among "Accepted", "Sent back",
-"Asked a person" and "Failed" that the set, with the runs added so far, has
-fewest of, that some run left has, and that occurs fewer times than the most
-common outcome, "Other" included. Ties go to "Accepted", then "Sent back",
-"Asked a person" and "Failed". The newest run left of that outcome is added.
-With no such outcome, the newest run left is added, one whose outcome is
-"Other" last. See [Outcomes](#outcomes).
+Spotlight adds runs one at a time to balance [outcomes](#outcomes).
+
+1. Count all outcomes in the current set, including **Other**.
+2. Consider outcomes with fewer runs than the most common outcome and at least one eligible run available.
+3. Choose the least represented eligible outcome. Break ties in this order — **Accepted**, **Sent back**, **Asked a person**, then **Failed**. **Other** contributes to the counts but isn’t a selection category.
+4. Add the newest remaining run with that outcome. If no category qualifies, add the newest eligible run.
 
 | A refresh runs | When |
 | --- | --- |
 | On a schedule | 7 days after the last refresh for a set of 30 runs, and 15 minutes after it for a set of fewer than 30 runs. A set never refreshed is refreshed at once. |
 | Before a search | Each time Spotlight starts a search of the set. |
 
-A refresh does not run while the set is in use: while a replay of it is
-queued or running, while a search of it is in progress, or while a
-[replay check](/docs/reference/api/replay-checks) waits for its baseline. A
-replay check does not refresh the set. A set whose station has left its line
-is not refreshed. After a refresh that failed, Spotlight tries again after a
-minute, then waits longer each time, up to an hour. Until one succeeds, the
-station's page reads
-`Couldn’t refresh the replay set. Spotlight will retry later.`
+Refreshes pause during a queued or active replay, an active search, or a [replay check](/docs/reference/api/replay-checks) waiting for its baseline. A check doesn’t trigger a refresh. Spotlight stops refreshing a set when the station leaves the line.
+
+If a refresh fails, Spotlight tries again after a minute, then waits longer each time, up to an hour. Until one succeeds, the station’s page reads `Couldn’t refresh the replay set. Spotlight will retry later.`
 
 ### Drop a run
 
@@ -329,11 +313,10 @@ one it started under.
 
 ## Side by side
 
-A replay that keeps a
-[reference replay](#reference-replays) to set its changes beside is set beside
-it, task by task, once the replay has finished. Baselines and replays with the
-answer are never set side by side, nor is a replay that was stopped or reached
-its ceiling. Each repeat of a task is set beside the reference replay's repeat
+A search's replay of a candidate is set beside its
+[reference replay](#reference-replays), task by task, once it has finished. No
+other replay is set side by side, nor is one that was stopped or reached its
+ceiling. Each repeat of a task is set beside the reference replay's repeat
 with the same number, or else its first repeat, when all of these are true:
 
 - Both runs completed with a change of at least one line, and have their
@@ -342,7 +325,7 @@ with the same number, or else its first repeat, when all of these are true:
   Accepted.
 - Both replays are judged under the same claims, or both with none.
 
-The judge is given the claims of the replay's own candidate, if any, the task's title and description, the two changes as hunks labelled
+The judge is given the claims of the replay's own candidate, if any, the task's title and description, the two changes as hunks labeled
 A and B, and the accepted change, which is neither. The changes are cut at
 60,000 characters, and each hunk at 200 lines. It is not told which change is
 the replay's. It answers `A`, `B` or a tie, with 1 to 5 reasons, each citing 1
@@ -356,11 +339,9 @@ replay's a loss. At most 4 pairs are judged at once, and a pair whose judging
 fails is tried once more at most; one that failed `no-evidence`,
 `interrupted` or `unavailable` is not tried again.
 
-A task with repeats is a win when more of its compared repeats won than lost, a
-loss when more lost, and a tie otherwise. The replay's wins, losses and ties
-count tasks with at least one compared repeat. They never change a run's
-result, the replay's success, its gain or its regressions. The config pull
-request gives them for the searched and the held-out tasks.
+For a task with repeated comparisons, more wins than losses counts as a win. More losses than wins counts as a loss. Equal counts produce a tie. Only tasks with at least one compared repeat contribute to the totals.
+
+These counts leave individual run results, replay success, gain, and regressions unchanged. The configuration pull request reports separate totals for the search and held-out tasks.
 
 ## Health
 
@@ -527,6 +508,9 @@ station's config or the team judge ends it.
 | `Paused: raise its ceiling to $X.` | The line's `replay_check` ceiling is raised. |
 | `Paused: its runs aren’t priced yet.` | A run of the live config is priced. |
 
+When automatic searches wait for a calibration paused at its ceiling, the text below
+the message starts with `Searches at this station wait until this calibration finishes or someone stops it.`
+
 A pause that a higher written ceiling ends offers **Propose $X**, which opens a
 config pull request with the new ceiling. Once it is open, the page links to it
 as "Its pull request is open." While a calibration is paused, its row reads
@@ -543,7 +527,7 @@ task-by-task results and its gain are measured against it.
 | A [replay check](/docs/reference/api/replay-checks) of a planned change | The seed of the search whose replays it reuses. Else the baseline that starts beside it, or the set's current baseline that covers its runs with at least three repeats, and at least as many as the check's. |
 | A [replay with the answer](#replay-with-the-answer) | The replay of the live config whose finishing started it. |
 
-The first two also set their changes [side by side](#side-by-side) with it. A
+Only a search's replay also sets its changes [side by side](#side-by-side) with it. A
 replay whose reference replay is gone is compared with nothing. A baseline has
 no reference replay. A baseline that was stopped or reached its ceiling is not
 compared with, and the next replay check of the set starts a new one.
@@ -645,7 +629,7 @@ divides its ceiling among its replays (see
 replay check takes the line's `replay_check.ceiling`.
 
 Once a replay's spend reaches its ceiling, it ends as `ceiling-reached`: nothing
-more of it starts, its runs not yet started are cancelled, and its runs already
+more of it starts, its runs not yet started are canceled, and its runs already
 running finish. What they spend still counts, so a replay can end above its
 ceiling.
 
@@ -669,4 +653,4 @@ run:
 | Change stack | Generated when the candidate sets `diffs: true`, checked, and never sent to GitHub. |
 | Archive | None is archived for a later run. |
 | Outcomes | Not recorded among the station's outcomes or in the Insights figures of the team's runs. |
-| Priority | Below every task run and chat run. The replay runs of a workspace's teams, other than a search's, share half its runner slots, up to 10 at once. Each team may always have 2 queued or running. A search's replay runs keep to its own limit; see [Spend and ceiling](/docs/reference/app/searches#spend-and-ceiling). |
+| Priority | Below every task run and chat run. The replay runs of a workspace's teams, other than a search's, share half its runner slots, up to 10 at once. Each team may always have 2 queued or running. Until one of its runs has a price, a replay outside a search has at most 2 at once. A search's replay runs keep to its own limit; see [Spend and ceiling](/docs/reference/app/searches#spend-and-ceiling). |

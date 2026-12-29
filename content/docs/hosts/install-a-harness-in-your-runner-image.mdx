@@ -2,20 +2,14 @@
 type: how-to
 icon: SquarePen
 title: Install a harness in your runner image
-description: Build a runner image that holds Claude Code, Codex, Cursor or OpenCode, so your hosts can start agent runs.
+description: Build a runner image with the agent CLI your subscription covers and make it available to hosts.
 ---
 
-Spotlight's runner image, `ghcr.io/usespotlightai/spotlight-runner:<release>`,
-holds no harness. A host that serves only that image runs change-stack checks,
-but no agent run. Build your own image `FROM` it, with the harness that your
-subscription covers, and let your hosts serve that image.
+The base image, `ghcr.io/usespotlightai/spotlight-runner:<release>`, supports change-stack checks but doesn’t include a harness. To run agents, use it in your Dockerfile’s `FROM` instruction, install a harness, and configure your hosts to serve the new image.
 
-On your own computer, `spotlight host init` with no flags builds the image for
-you, with the harnesses you pick, and makes it the host's image. See
-[Install a host](/docs/hosts/run-a-host#install-the-host). Follow the steps
-below to build the image yourself, for example to push it to a registry for
-more than one host. You need Docker or Podman on the machine that builds the
-image, and a shell on each host machine.
+For one computer, [install a host](/docs/hosts/run-a-host#install-the-host) with `spotlight host init` and no flags. It builds an image with your chosen harnesses and configures the host to use it.
+
+To share an image across hosts, build it yourself and push it to a registry. You’ll need Docker or Podman on the build machine and shell access on each host.
 
 ## Find the release your hosts run
 
@@ -124,11 +118,11 @@ Give the host the key or token for the harness, as in
 Open **Settings** from the workspace menu, then **Runners**. In the host's row,
 **Harnesses** shows the logo of each harness that its images hold.
 
-If **Harnesses** reads **–**, the images that the host can use hold
-no harness. Hover over it for the reason. Check that the first entry of
-`SPOTLIGHT_RUNNER_IMAGE` is your image, and that the host was restarted. The
-host log also has the warning
-`the runner image holds no harness, so it runs checks but no agent run; run spotlight host init in a terminal to build one with a harness`.
+If **Harnesses** shows **–**, none of the available images includes a harness. Confirm that your image is first in `SPOTLIGHT_RUNNER_IMAGE` and that you restarted the host.
+
+Look for this warning in the host log.
+
+`the runner image holds no harness, so it runs checks but no agent run; run spotlight host init in a terminal to build one with a harness`
 
 ## Rebuild for a new release
 

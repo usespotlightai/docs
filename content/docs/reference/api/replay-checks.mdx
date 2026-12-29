@@ -2,17 +2,12 @@
 type: reference
 icon: BookText
 title: Replay checks API
-description: The team endpoints that check a planned change of a station against the replay set Spotlight keeps for the station, with the request body, the check's fields, results, permissions and errors.
+description: Requests and results for comparing planned station changes with the live configuration in CI.
 ---
 
-A replay check replays a planned change of a work station on the
-[replay set](/docs/reference/app/replays#how-spotlight-keeps-the-set) Spotlight keeps for the
-station, compares it with the live config, and
-gives a result under the line's [`replay_check`](/docs/reference/terraform/line#replay-check-fields).
-[`spotlight replay check`](/docs/reference/cli/replay-command#spotlight-replay-check)
-calls these endpoints from CI. They sit under `/api/teams/{teamId}`, answer
-JSON, and answer errors as `application/problem+json`, as on the
-[resource API](/docs/reference/api/resource-api#errors).
+[`spotlight replay check`](/docs/reference/cli/replay-command#spotlight-replay-check) calls these endpoints in CI. A check compares a planned change with the live station on the same [replay set](/docs/reference/app/replays#how-spotlight-keeps-the-set). The line’s [`replay_check` settings](/docs/reference/terraform/line#replay-check-fields) determine the result.
+
+Endpoints under `/api/teams/{teamId}` return JSON. Errors use the [resource API error format](/docs/reference/api/resource-api#errors), `application/problem+json`.
 
 ## Endpoints
 
@@ -111,12 +106,7 @@ earlier search replay is not reused.
 
 ## Search replays
 
-A search replays each candidate on its searched and its held-out tasks, and
-compares it with its seed. When a check's planned change runs and is scored as
-a search's candidate, the check takes these replays as its result on their
-runs. Its baseline is the seed of that search. So the
-check reads the same task results as the search on these runs, and does not
-replay them again.
+A search compares each candidate with its seed on the search and held-out tasks. If the search already ran and scored the planned change as a candidate, the check reuses those task results. The search seed becomes the baseline. Spotlight skips duplicate replays for those runs.
 
 A check reuses a search's replays when all of these are true:
 

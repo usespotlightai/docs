@@ -2,21 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_runner_pool
-description: The fields of a runner pool, the egress a push pool can name, how a pull pool's token is issued and rotated, and what deleting a pool does.
+description: How pull and push pools accept runners and assign work in a workspace.
 ---
 
-The `spotlight_runner_pool` resource, and the runner pool resource of the API:
-a pool that accepts runners into a workspace. Hosts claim a pull pool's work
-with its token, and Spotlight calls a push pool to start a runner for each run.
-Writing one needs the `runners` permission; see
-[Roles and permissions](/docs/reference/roles-and-permissions).
+`spotlight_runner_pool` defines how runners receive work. In a pull pool, hosts claim work with a pool token. In a push pool, Spotlight calls your platform to start a runner for each run. Writing the resource requires the [`runners` permission](/docs/reference/roles-and-permissions).
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `runner-pool` | `/api/v1/resources/workspaces/{workspaceId}/runner-pools` | `spotlight_runner_pool` | `<key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -55,18 +50,15 @@ resource "spotlight_runner_pool" "k8s_jobs" {
 
 ## Fields
 
-A pool without `provision` is pulled from: hosts claim work from it with the
-pool token. A pool with `provision` is pushed to: Spotlight calls
-`provision.url` for each run, as described in
-[Provision call](/docs/reference/events/provision-call), and the pool has no
-token. Which of the two a pool is cannot change; in Terraform, adding or
-removing `provision` replaces the pool.
+A **pull pool** has no `provision` block. Hosts use the pool token to claim work. A **push pool** has no pool token. Spotlight calls [`provision.url`](/docs/reference/events/provision-call) for each run.
+
+The pool type is immutable. Adding or removing `provision` in Terraform replaces the pool.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `key` | string | required | Lowercase words joined by dashes, at most 64 characters. Placement ignores it; lines and stations place work on the pool by its `labels`. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `key` | string | required | Up to 64 characters. Use lowercase words separated by hyphens. Placement ignores it; lines and stations place work on the pool by its `labels`. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `labels` | array of strings | `[]` | Names a line, a station or a request sent from the network may use in `runners` to place work on the pool. Lowercase words joined by dashes, at most 64 characters, each once. |
-| `maxRuns` | integer or null | `null` | The most runs the pool serves at once, 1 to 10,000. Null is no limit. |
+| `maxRuns` | integer or null | `null` | Maximum concurrent runs, from 1 to 10,000. Null means no limit. |
 | `token` | string | none | Pull pools only. Write-only. 32 to 255 of `A-Z a-z 0-9 . _ ~ -`. Without it, Spotlight issues one; see [Pool token](#pool-token). |
 | `tokenVersion` | integer | none | Pull pools only. At least `0`. A change must come with a new `token`. |
 | `provision.url` | string | none | An absolute `http` or `https` URL with no credentials and no fragment, at most 2,048 characters. Required with `provision`. |
@@ -127,5 +119,4 @@ Spotlight provisions its runner, the pool no longer names an egress:
 
 ## Delete
 
-Runs that the pool's runners already lease carry on to their end after the
-pool is deleted.
+Deleting the pool lets runners finish the runs they’ve already claimed.

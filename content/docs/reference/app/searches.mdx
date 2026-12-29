@@ -2,18 +2,12 @@
 type: reference
 icon: BookText
 title: Searches
-description: The Automatic improvement card on a station's page, when Spotlight starts a search and why it skips one, search and iteration states, why a search stops, stalls and reflections, scores, gains, overfit candidates, regressions against the live config, the candidate Spotlight picks, the config pull request it opens and what it says, how Spotlight follows it until it merges or closes, and the inbox notices a search sends.
+description: Search triggers, candidate evaluation, skip reasons, and configuration pull requests.
 ---
 
-A [search](/docs/reference/glossary#search) has an agent propose changed
-configs for a work station, called candidates, and
-[replays](/docs/reference/app/replays) each on the searched tasks of the
-station's replay set. The best are then replayed on the set's
-[held-out tasks](/docs/reference/glossary#held-out-task). Spotlight starts
-searches itself, from the line's [`search`](/docs/reference/terraform/line#search-fields)
-policy, and when a search finishes, it picks a candidate and opens a
-[config pull request](#the-pull-request) in the line's Terraform repository.
-See [How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station).
+During a [search](/docs/reference/glossary#search), an agent proposes station configurations called candidates. Spotlight [replays](/docs/reference/app/replays) each candidate on the search portion of the station’s replay set. It then tests the strongest candidates on [held-out tasks](/docs/reference/glossary#held-out-task).
+
+The line’s [`search` policy](/docs/reference/terraform/line#search-fields) controls automatic searches. When Spotlight selects a candidate, it opens a [configuration pull request](#the-pull-request) in the line’s Terraform repository. See [How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station).
 
 The app has no page for a search. A search's result shows in its config pull
 request on GitHub, and in an [inbox notice](#notices) when a person must act.
@@ -191,7 +185,7 @@ Each iteration is of one kind: `propose`, whose agent proposes candidates, or
 `reflect`, a [reflection](#reflections), whose agent proposes nothing and
 records causes. A reflection counts as an iteration like any other.
 
-An agent run no runner claims within 60 minutes is cancelled, and its iteration
+An agent run no runner claims within 60 minutes is canceled, and its iteration
 fails. The search waits for the usage of its agent run. Every run that ends
 records its usage once. If Spotlight cannot read what the run used, the usage
 is [unknown](/docs/reference/app/tasks-runs-and-the-inbox#spend), and the run
@@ -650,9 +644,7 @@ links to a pull request only at `https://github.com/`.
 | `judge-unstable` | `The station’s judge gave different verdicts for the same run.`, `Make the judge’s claims more specific.` |
 | `flaky-checks` | `The station’s check gave different results for the same change.`, `Fix the station’s check.` |
 
-A person who requested a candidate of a search gets one of these, addressed
-to them alone, when none of their candidates became the pull request. Each
-ends with one point for each candidate the person requested, below.
+If none of the candidates you requested becomes the pull request, Spotlight sends one of these notices only to you. The notice ends with a separate entry for each candidate you requested.
 
 | When | Form | Headline | Points |
 | --- | --- | --- | --- |

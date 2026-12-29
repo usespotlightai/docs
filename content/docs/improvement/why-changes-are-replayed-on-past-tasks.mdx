@@ -2,16 +2,12 @@
 type: concept
 icon: Lightbulb
 title: Why changes are replayed on past tasks
-description: Why Spotlight tests a station change by running past tasks again, what a replay starts from and what it may not touch, how it is scored against a baseline, why its changes are also compared side by side, why its results come with a range, how a replay set is checked before it is trusted and what it should contain, and what it costs.
+description: How replays help distinguish the effect of a configuration change from differences between tasks.
 ---
 
-A team changes a work station to make its runs better, with a sharper prompt
-or another model. Whether the change helped shows in the runs after
-it, but slowly and with noise. Each run works a different task, so a run that
-went badly after the change may have had a harder task. People act on a run
-hours or days after it ends, and a pull request merges later still. By the time
-enough runs have been recorded to say anything, the station may have been
-changed again.
+Suppose your team changes a prompt and the next run fails. Did the prompt make things worse, or was the task harder? Each live run tackles a different task, so comparing consecutive runs can be misleading.
+
+Feedback also takes time. Reviewers might respond days later, and a pull request can take even longer to merge. By then, your team may have changed the station again.
 
 A replay answers the question sooner, on fixed ground. It takes runs the
 station has already done and runs their tasks again under a changed config,
@@ -89,42 +85,22 @@ the run people accepted. It asks whether the replay's change does what the
 accepted change did. If the station has a `judge` block, the judge also checks
 each of its claims. With both a check and the judge, a run must pass both.
 
-The judge scores replays only. A live run has a better verdict than any model
-can give: what people did with it, whether they accepted the work, sent it
-back or merged its pull request. A replay has no such verdict, because nobody
-sees it. The accepted change carries people's verdict into the replay. In
-the docs' view, a question grounded in what people accepted needs no upkeep,
-and claims that a team writes can only add to it. A task that people never
-accepted has nothing to compare with, so its runs are not in the replay set.
+People evaluate live runs by accepting the work, sending it back, or merging a pull request. Replays use the accepted change as a comparison point. A task that nobody accepted lacks that comparison, so Spotlight excludes it from the replay set.
 
-A replay's judge verdicts never count in the station's alerts or the Insights
-figures of the team's runs. They are only compared between replays.
+Judge verdicts apply only to replays. They don’t affect station alerts or the team’s live run metrics in Insights.
 
-Some runs cannot be scored. A run that changed nothing gives the check nothing
-to run on; a check that could not run, or judging that could not finish, says
-nothing either way. Those runs are unscored and left out of the success rate,
-each with its reason. So are runs that could not be replayed or started, runs a
-replay's stop or ceiling cut short, exhausted runs with no failure
-code, and runs that failed for a reason outside the candidate: a working copy that
-could not be made ready, or a harness that could not open a session, before the
-agent began (`unprepared`), no runner
-provisioned (`unprovisioned`), hooks unanswered (`hooks-unanswered`), a lost
-runner (`runner-lost`), `cancelled` or `superseded`.
+**Unscored runs** have no reliable result. Spotlight records the reason and excludes them from the success rate. This includes runs with no changes to check, checks or judging sessions that couldn’t finish, runs that couldn’t start or replay, runs cut short by a stop or spending ceiling, and exhausted runs without a failure code. Infrastructure interruptions also fall into this group.
 
-Only some runs count against the candidate as failures:
-a run that failed with `exited`, with `timed-out` (it kept running past its
-host's time limit), with `refused` (Spotlight would not start it as configured,
-as for a missing harness profile or tools, MCP servers or secrets a replay is
-not given) or with no code; a run that asked a person while it ran, or handed
-over with a word that moves the task to no station; and a run that failed its
-check or judge. In
-the docs' view, this keeps a failure to measure from reading as a failure of
-the candidate.
+- `unprepared` means the working copy wasn’t ready or the harness couldn’t open a session before the agent started.
+- `unprovisioned`, `hooks-unanswered`, and `runner-lost` indicate problems provisioning a runner, getting a hook response, or keeping the runner connected.
+- `cancelled` and `superseded` indicate that the run was canceled or replaced.
+
+**Failures** count against the candidate. A failed run can have the code `exited`, `timed-out` (the host’s time limit elapsed), `refused`, or no code. For example, Spotlight may refuse a run if its harness profile is missing or it needs tools, MCP servers, or secrets unavailable in a replay. A run also fails if it asks a person for help, hands off to no valid station, or fails the check or judge evaluation.
 
 Every candidate is compared with the station's live config replayed on the
 same runs: most often the set's baseline, replayed at about the same time, and
 for a replay with the answer, the finished live replay that started it. The original runs are not
-the comparison. In the docs' view, they ran under conditions a replay cannot
+the comparison. They ran under conditions a replay cannot
 bring back, such as an earlier model release or a dependency that has since
 moved, and a baseline replayed now meets the same conditions the candidate
 meets. A task regresses when the candidate is clearly worse on it than the
@@ -137,12 +113,12 @@ see [Repeats of the same run](#repeats-of-the-same-run).
 A judge's verdict is absolute: it says how good one change is, read on its own.
 Where there is a replay to compare with, the judge can instead be shown both
 changes and prompted to say which is better, which makes its verdict steadier and easier
-to check. In the docs' view, two changes can both pass while one is plainly
+to check. Two changes can both pass while one is plainly
 closer to what the task needed, and verdicts given to each on its own may not
 show it.
 
 So once a replay has finished, on each task where both it and the replay it is
-compared with changed something, the judge is shown the two changes together, labelled A and B, beside the
+compared with changed something, the judge is shown the two changes together, labeled A and B, beside the
 accepted one, and prompted to say which is better. It is not told which change is the
 candidate's, so it cannot favour it. It reads the pair twice, once each way
 round, and when the two passes disagree, the task counts as a tie. In the
@@ -150,7 +126,7 @@ docs' view, a model can lean to whichever change it saw first, and a
 preference that flips with the order was never a preference.
 
 The wins, losses and ties sit beside the success rate and never change it. The
-success rule, the gain and its significance stay as they are. In the docs' view, a
+success rule, the gain and its significance stay as they are. A
 comparison that counts only tasks both sides changed
 covers too few tasks to replace the rate, but where the rate reads Within
 noise, it can say which way the candidate leans.
@@ -161,14 +137,12 @@ started, a replay check's candidate the set's baseline, and a replay with the
 answer the live replay whose finishing started it. Its task-by-task rows and
 its gain use that one replay, and so do its wins and losses, where it has
 them; a replay with the answer is never set side by side. A baseline started
-later does not change what an earlier replay was compared with. In the docs' view, figures read against two
+later does not change what an earlier replay was compared with. Figures read against two
 different replays could not be read together. Pairs judged under different
-claims are left out; in the docs' view, comparing them would mix two
+claims are left out; comparing them would mix two
 questions.
 
-The comparisons do not count against the replay's ceiling, its spend or its
-cost per run. They measure the change, not what running the candidate costs;
-that reason is the docs' own.
+Spotlight excludes comparison costs from the replay’s ceiling, spend, and cost per run. These figures track the cost of running the candidate itself.
 
 A replay check also compares what a run of the candidate uses with what a run
 of its baseline uses: the mean cost, which adds the harness's cost and what
@@ -189,8 +163,7 @@ So every success rate comes with a range: a 95% interval, drawn by resampling
 the replay's tasks 2,000 times and reading where the middle 95% of the
 resampled rates fall. A candidate's gain over the baseline is worked out task
 by task, as the candidate's success on each task less the baseline's on the
-same task, and its range is resampled the same way. In the docs' view,
-pairing the tasks this way keeps how hard each task is out of the gain, since
+same task, and its range is resampled the same way. Pairing the tasks this way keeps how hard each task is out of the gain, since
 the candidate and the baseline faced the same tasks. Here, and wherever
 results count tasks, a task is one run of the set: a set that contains two runs
 of the same task counts them as two.
@@ -200,7 +173,7 @@ above no change and it reaches the smallest gain the line counts as real,
 `min_gain` in the line's `replay_check`, 5 points unless set. It is worse when
 its whole range lies below no change and the loss reaches the same size.
 Anything else is within noise. With fewer than 5 tasks scored on both sides,
-every gain is within noise. In the docs' view, a gain can be clearly real and
+every gain is within noise. A gain can be clearly real and
 still too small to be worth a change, and `min_gain` is where a team says how
 small that is.
 
@@ -276,7 +249,7 @@ them.
 
 What the set contains matters as well. A set whose original runs were nearly all
 accepted, or nearly all sent back, says little about how runs that turned out
-other ways would go. In the docs' view, a candidate that wins on such a set
+other ways would go. A candidate that wins on such a set
 may lose on the runs it lacks. So when Spotlight refreshes the set, it adds
 runs of the outcomes the set is short of first, when the station has such
 runs. A task that a search found to be the cause of its own failure, such as a
@@ -289,12 +262,12 @@ set whose runs or live config changed since it was last measured, calibrates
 the set as it starts: its replay of the live config replays each run 3 times,
 which measures the noise, and once it finishes, each change is judged and
 checked a second time. It then replays the live config with the answer, as
-below. That first search costs more for it. In the docs' view, a set is only
+below. That first search costs more for it. A set is only
 worth reading once it has been calibrated, and a search has to replay the live
 config anyway. The health this measures decides from the next search on
 whether a search starts. A set of fewer than 5 runs is never calibrated, since
 it is too small to measure noise on. A second judging or check never changes a
-run's result. In the docs' view, it measures the judge and the check, not the
+run's result. It measures the judge and the check, not the
 run.
 
 ## Why a set is replayed with the answer
@@ -318,12 +291,7 @@ about as well on these tasks as any config could show, and a search on the set
 would find little. What helps is tasks the live config fails. Spotlight skips
 a search of such a set until harder tasks come in.
 
-The replay with the answer is a replay like any other. It has its own ceiling,
-the same as the live replay's, and its own runs. The set's health reads its
-gain against the live replay that started it, task by task and with a range. Its changes are never judged blind beside that
-replay's. In the docs' view, an upper
-bound that skipped the usual scoring would not be comparable with the gains
-it bounds.
+The replay with the answer has its own runs and the same spending ceiling as the live replay. Spotlight compares the two task by task and reports the gain and its range in the set’s health results. It doesn’t run a blind comparison of their changes. Using the usual scoring rules keeps this upper bound comparable with the gains it measures.
 
 Spotlight starts one for each set and each config of the station, and only
 while the station still runs the config that was replayed. If it is stopped or runs over
@@ -343,7 +311,7 @@ it. See [Spend and ceiling](/docs/reference/app/replays#spend-and-ceiling).
 
 Replays take runners the team's real work needs. At most 2 of a team's replay
 runs run at once, apart from a search's, which keep to a limit the search
-sets, and replay runs wait behind every waiting task run and chat run. In the docs' view, a replay answers a question about the future, and
+sets, and replay runs wait behind every waiting task run and chat run. A replay answers a question about the future, and
 should never delay work that people are waiting on now.
 
 ## What a replay can start from
@@ -380,7 +348,7 @@ A candidate is read against the live config replayed on the same runs, not
 against the live runs, because only that replay worked the same tasks at about
 the same time. A search's candidates are set beside the live config on that
 search's own runs.
-A search's held-out score is never drawn as a point. In the docs' view, it
+A search's held-out score is never drawn as a point. It
 comes from other tasks than the search score, so one point cannot show
 both, and it is the score to trust, so it is given as a figure of its own.
 The candidates of a pull request's replay check are left out: their result is
@@ -405,6 +373,6 @@ says whether it did better on the team's real work.
 
 - [Replays](/docs/reference/app/replays)
 - [Why every config change gets an outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict)
-- [Why a search holds tasks out](/docs/improvement/why-a-search-holds-tasks-out)
+- [Why a search sets tasks aside](/docs/improvement/why-a-search-holds-tasks-out)
 - [How Spotlight improves a station](/docs/improvement/how-spotlight-improves-a-station)
 - [Insights: Candidates](/docs/reference/app/insights#candidates)

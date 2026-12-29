@@ -2,20 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_memories
-description: The fields of a memory set, the memory file format, memory keys, the folder rule that lets Spotlight open memory pull requests, and the messages a plan can show.
+description: Markdown files, scope, and configuration for a team’s memory sets.
 ---
 
-The `spotlight_memories` resource, and the memory set resource of the API: the
-[memories](/docs/reference/glossary#memory) of one scope of a team, each a
-markdown file. The scope is the whole team, one line, or one station of a line.
-A team has at most one memory set for each scope.
+`spotlight_memories` defines one set of [memories](/docs/reference/glossary#memory). Each memory is a Markdown file. The scope can be the entire team, one line, or a single station on that line. A team can have at most one set per scope.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `memory-set` | `/api/v1/resources/teams/{teamId}/memory-sets` | `spotlight_memories` | `<team key>`, `<team key>/<line key>` or `<team key>/<line key>/<station key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -81,7 +77,7 @@ folder becomes a memory at the next apply, with no change to the HCL.
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `team_id` | string | required | The team. |
-| `line` | string | none | The key of a line of the team. The memories apply to that line only. Without it, they apply to the whole team. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `line` | string | none | The key of a line of the team. The memories apply to that line only. Without it, they apply to the whole team. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `station` | string | none | The key of a station of `line`. The memories apply to that station only. Needs `line`. Immutable, like `line`. |
 | `source` | object | none | The folder of a GitHub repository that holds the files. Spotlight opens memory pull requests into it, and the Memory page links to its files. See [source fields](#source-fields). |
 | `files` | map of name to string | required | Each memory's file by its name, without `.md`. A name is 1 to 100 lowercase letters, digits, dashes and underscores, and starts with a letter or digit. See [Memory files](#memory-files). |
@@ -134,8 +130,7 @@ it uses one of those paths. See [Briefing](/docs/reference/hosts/sandbox#briefin
 
 ## Memory keys
 
-A memory is named by its key: its line and station keys, when its set has
-them, then its file name.
+A memory’s key consists of its line and station keys, when applicable, followed by its file name.
 
 | Scope | Key | Example |
 | --- | --- | --- |

@@ -2,13 +2,10 @@
 type: reference
 icon: BookText
 title: Harnesses
-description: The agent CLIs Spotlight runs, how each is installed, started and given a model and effort, and how a host finds which ones an image holds.
+description: Supported harness IDs, Agent Client Protocol versions, and how the runner starts each CLI.
 ---
 
-A harness is the agent CLI a station runs. A station names one by its id in
-`harness`. Spotlight runs four. The runner starts each over the Agent Client
-Protocol (ACP), in `/workspace`, as the `agent` user. See
-[ACP versions](#acp-versions).
+A station’s `harness` field selects one of four agent CLIs by ID. The runner starts the CLI as the `agent` user in `/workspace` using the Agent Client Protocol (ACP). See [ACP versions](#acp-versions).
 
 ## Built-in harnesses
 
@@ -26,8 +23,8 @@ Protocol (ACP), in `/workspace`, as the `agent` user. See
 | Skills directory | `.claude/skills`, read by the harness | `.spotlight/skills`, listed in the briefing | `.spotlight/skills`, listed in the briefing | `.opencode/skills`, read by the harness |
 | Native settings format | JSON object | JSON object | `config.toml` text | JSON object (OpenCode's `opencode.json`) |
 
-Spotlight's runner image holds no harness. A team installs each harness in its
-own image, built `FROM` that image, or lets `spotlight host init` build one.
+The base runner image doesn’t include a harness. Build your own image `FROM` the base or run `spotlight host init` to build one for you.
+
 See [Installation](#installation).
 
 A station names its harness; there is no default, and a station without one
@@ -94,11 +91,7 @@ Every harness takes the same efforts, from least to most: `low`, `medium`,
 
 ### OpenCode effort
 
-OpenCode calls effort levels "variants", and each model has its own set, for
-example `low`, `high`, `max` and `default`. If the model has no variant with
-the station's effort, the runner logs
-`the harness refused an optional setting, so it runs without it` and the run
-continues without it.
+OpenCode calls effort levels “variants.” Available variants depend on the model and can include `low`, `high`, `max`, and `default`. If the model doesn’t support the selected effort, the run continues without it. The runner logs `the harness refused an optional setting, so it runs without it`.
 
 ## Models
 
@@ -150,6 +143,8 @@ again.
 | Build arguments | `CLAUDE_CODE_VERSION`, `CLAUDE_AGENT_ACP_VERSION` | none | `CODEX_ACP_VERSION` | `OPENCODE_VERSION`, default `1` |
 | Credentials | `ANTHROPIC_API_KEY`, or `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` | `CURSOR_API_KEY` | `CODEX_API_KEY` or `OPENAI_API_KEY`. A ChatGPT sign-in is not supported. | the provider's key, for example `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENROUTER_API_KEY`, or `OPENCODE_API_KEY` for OpenCode Zen. A ChatGPT or GitHub Copilot sign-in is not supported. |
 
+For [harness key handling](/docs/hosts/give-sandboxes-your-harness-keys), check the provider as well as the harness. OpenCode Zen keys enter the sandbox directly. Cursor exchanges its key for a short-lived token the agent can read.
+
 The Dockerfiles are in
 [`data-plane/host/internal/harnesses/dockerfiles`](https://github.com/usespotlightai/spotlight/tree/main/data-plane/host/internal/harnesses/dockerfiles)
 in the Spotlight repository. Each takes the build argument `BASE`, the image
@@ -191,8 +186,8 @@ changes and no longer holds the harness, the run fails with
 For each image that it can use and that holds no harness, the host logs
 `the runner image holds no harness, so it runs checks but no agent run; run spotlight host init in a terminal to build one with a harness`.
 When all the images that a host can use hold no harness, the
-[Runners page](/docs/reference/app/web-app#workspace-pages) shows "None" in
-red under "Harnesses".
+[Runners page](/docs/reference/app/web-app#workspace-pages) shows `–`
+under "Harnesses".
 
 ## Versions
 

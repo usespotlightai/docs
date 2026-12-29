@@ -2,21 +2,16 @@
 type: reference
 icon: BookText
 title: The spotlight command
-description: The subcommands of the spotlight binary, what each reads, prints and exits with, the service units spotlight host init writes, the login file spotlight login keeps, and the SSH configuration spotlight ssh setup writes.
+description: Spotlight CLI commands, arguments, output, exit codes, and files created during setup.
 ---
 
-`spotlight` is one binary. A host runs `spotlight host serve`. Each sandbox runs
-`spotlight runner` and `spotlight egress` from the runner image. A shared
-egress for push pools runs `spotlight egress serve`. An agent runs
-the [agent commands](/docs/reference/cli/agent-commands) inside its sandbox.
-A person or a CI job runs [`spotlight replay check`](/docs/reference/cli/replay-command)
-from anywhere to check the station changes in a Terraform plan. A person runs [`spotlight login`](#spotlight-login)
-so that `spotlight replay` and the Terraform provider act as them.
-[`spotlight token`](#spotlight-token) prints a token for Terraform's `http`
-backend. [`spotlight secret`](#spotlight-secret) lists the workspace's secrets
-and sets the values that Terraform does not set. A person runs [`spotlight ssh setup`](#spotlight-ssh-setup) once so
-that `ssh`, VS Code and Cursor reach the sandbox of a task or chat through
-[`spotlight ssh proxy`](#spotlight-ssh-proxy).
+The `spotlight` binary serves several roles.
+
+- **Local development and CI.** [`spotlight login`](#spotlight-login) lets `spotlight replay` and Terraform act as you. [`spotlight replay check`](/docs/reference/cli/replay-command) tests station changes in a Terraform plan locally or in CI.
+- **Workspace access.** [`spotlight token`](#spotlight-token) prints a token for Terraform’s `http` backend. [`spotlight secret`](#spotlight-secret) lists secrets and sets values that Terraform leaves unset.
+- **Editor access.** Run [`spotlight ssh setup`](#spotlight-ssh-setup) once so `ssh`, VS Code, and Cursor can reach a task or chat sandbox through [`spotlight ssh proxy`](#spotlight-ssh-proxy).
+- **Infrastructure.** Hosts run `spotlight host serve`. Sandboxes run `spotlight runner` and `spotlight egress` from the runner image. Push pools can share a proxy running `spotlight egress serve`.
+- **Agents.** The [agent commands](/docs/reference/cli/agent-commands) run inside the sandbox.
 
 ## Synopsis
 
@@ -98,9 +93,9 @@ Enter starts:
 
 | Choice | What it does |
 | --- | --- |
-| Open tasks in VS Code or Cursor | Logs in, then runs `spotlight ssh setup`, as `e` does |
+| Open tasks in VS Code or Cursor | Signs in, then runs `spotlight ssh setup`, as `e` does |
 | Run agents on this computer | Opens the host set-up, as `i` does |
-| Manage Spotlight with Terraform or replays | Logs in, as `a` does |
+| Manage Spotlight with Terraform or replays | Signs in, as `a` does |
 
 The keys of each line, such as `a`, `e` and `i`, also work there.
 
@@ -125,7 +120,7 @@ when the host is not set up.
 does nothing when a service is installed, or when root has a host on this
 computer. See [Host set-up](#host-set-up).
 
-`a` logs in on the dashboard when there is no login. It shows `Sign in to Spotlight`
+`a` signs in on the dashboard when there is no login. It shows `Sign in to Spotlight`
 and the address that [`spotlight login`](#spotlight-login) uses without
 `--url`. Change the address, or press Enter to keep it. An address without a
 scheme gets `https://`. Then the dashboard shows the login page and the code,
@@ -133,11 +128,11 @@ and opens the page in the browser. `o` opens the page again, and Esc stops the
 login. After you approve the login, the dashboard shows
 `Signed in to <address> as <email>.` If the login fails, the dashboard shows
 the reason under the address. Correct the address and press Enter again. With one login, `a` asks,
-then runs `spotlight logout --url <address>`, and `:` `sign in` logs in to another address. With more than one, `a` lists
+then runs `spotlight logout --url <address>`, and `:` `log in` signs in to another address. With more than one, `a` lists
 them, to choose the one to end.
 
 `e` sets up ssh for VS Code and Cursor. When there is no login for the address,
-it logs in first, as `a` does. When an editor's connect timeout is less than
+it signs in first, as `a` does. When an editor's connect timeout is less than
 600 seconds, it asks `Let <editor> wait up to 10 minutes to connect?`. `y` runs
 `spotlight ssh setup --url <address> --editor-timeout`, `n` runs it with
 `--no-editor-timeout`, and Esc stops. With ready editors, it runs it with
@@ -650,11 +645,7 @@ Spotlight refuses the order when:
 spotlight host reload
 ```
 
-Sends `SIGHUP` to the running host. The host reads its settings,
-`sandbox.env` and `egress.env` again, and applies the live settings to the
-sandboxes it starts from then on. Running sandboxes keep going. A lower
-capacity lets them finish. Settings that apply at a restart wait for the next
-one.
+Sends `SIGHUP` to the host, which rereads its settings, `sandbox.env`, and `egress.env`. Live settings apply to new sandboxes. Existing sandboxes keep running even if you reduce capacity. Settings that require a restart take effect at the next restart.
 
 | Message | When |
 | --- | --- |
@@ -950,7 +941,7 @@ Each error is printed after `spotlight login: ` on standard error.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Logged in. |
+| `0` | Signed in. |
 | `1` | An error. |
 | `130` | Stopped with `Ctrl-C` or `SIGTERM`. |
 
@@ -1132,7 +1123,7 @@ It replaces the files of an earlier add. It then prints
 
 | Skill | What it does |
 | --- | --- |
-| `setup` | Drafts the team's first Terraform for Spotlight and opens a pull request. See [Let your agent write your team's first Terraform](/docs/configuration/let-the-agent-write-your-first-terraform). |
+| `setup` | Drafts the team's first Terraform for Spotlight and opens a pull request. See [Draft your first Terraform configuration with an agent](/docs/configuration/let-the-agent-write-your-first-terraform). |
 
 | Flag | Description |
 | --- | --- |
@@ -1292,7 +1283,7 @@ colour and the headings are bold, unless `NO_COLOR` is set.
 
 When there is no login for the address and there is a terminal, the command
 first prints `Sign in so your editor can connect to sandboxes using your account.` and
-logs in as [`spotlight login`](#spotlight-login) does: with `--url` or
+signs in as [`spotlight login`](#spotlight-login) does: with `--url` or
 `SPOTLIGHT_URL`, at that address, else it asks for the address. It then writes
 the configuration for the address of the new login. When the login does not
 finish, it writes nothing. After `Ctrl-C`, it prints
@@ -1333,11 +1324,11 @@ it as the `ProxyCommand` that `spotlight ssh setup` writes.
 
 It uses the login for the address in the [credentials file](#credentials-file),
 and opens a WebSocket to `/api/sandboxes/connect` at that address. If there is
-no login for the address, or Spotlight answers `401`, the command logs in as
+no login for the address, or Spotlight answers `401`, the command signs in as
 [`spotlight login`](#spotlight-login) does, and then connects. It writes the
 login page and the code on standard error, opens the page in the browser, and
 waits for the approval. On Linux, it opens the browser only when `DISPLAY` or
-`WAYLAND_DISPLAY` is set. It logs in at most once for each connection. If the
+`WAYLAND_DISPLAY` is set. It signs in at most once for each connection. If the
 sandbox of the task or chat is not running, Spotlight starts it, and the
 command waits until it is ready, for at most 10 minutes. When the sandbox does
 not answer in 10 seconds, the command writes
@@ -1349,20 +1340,20 @@ connect is in
 | Error | Cause |
 | --- | --- |
 | `Couldn’t sign in to <address>: <reason>. Run: spotlight login` | The command started a login, and the login failed, was denied, or expired. |
-| `Your session at <address> expired. Run: spotlight login` | Spotlight answered `401` to the new login too. |
+| `Spotlight at <address> rejected the new sign-in. Try again` | Spotlight returned `401` after you signed in again. |
 | `Can’t reach Spotlight at <address>: <error>` | The connection failed, or Spotlight did not answer within 1 minute. |
 | `Spotlight at <address> couldn’t identify a single task or chat in <alias>` | Spotlight answered `400`. |
 | `Spotlight at <address> refused the connection: <reason>` | Spotlight answered `403`. |
 | `Can’t open <task or chat> <id> in workspace <workspace>. It may not exist or you may not have access` | Spotlight answered `404`: no such task or chat in the workspace, or you may not open it. |
 | `Couldn’t open the sandbox. Try again` | Spotlight answered `503`. |
-| `Spotlight at <address> returned HTTP <status>: <reason>` | Any other answer. |
+| `Spotlight at <address> returned HTTP <status>: <reason>` | Any other HTTP response. |
 | `The sandbox didn’t start within 10 minutes. Try again` | No host started the sandbox in time. |
 | `The sandbox stopped. Connect again to start it` | The sandbox drained or was lost. |
 | `The sandbox host isn’t connected to Spotlight. Try again` | The sandbox's host has no open connection for editors. |
 | `Spotlight at <address> restarted. Connect again` | Spotlight restarted. |
 | `Couldn’t connect to the sandbox. Try again` | The connection to the host failed. |
 | `Lost connection to Spotlight at <address>: <error>` | The connection closed without a reason. |
-| `Spotlight at <address> closed the connection: <error>` | Any other close. |
+| `Spotlight at <address> closed the connection: <error>` | The server closed the connection for another reason. |
 
 With an address other than `https://app.usespotlight.tech`, the login commands
 read `spotlight login --url <address>`. Each error is printed as one line after

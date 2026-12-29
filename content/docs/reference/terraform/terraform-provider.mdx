@@ -2,15 +2,12 @@
 type: reference
 icon: BookText
 title: Provider
-description: The usespotlightai/spotlight provider's configuration, resources, data sources, list resources, import ids and Terraform version needs.
+description: How provider resources map to API kinds and how Terraform attribute names differ from API fields.
 ---
 
-The provider manages a workspace's configuration through the
-[resource API](/docs/reference/api/resource-api). Each resource maps to one API
-kind, and its attributes are the kind's fields in snake case, as `passesTo`
-is `passes_to`. The fields are described on each kind's page, which names any
-other difference; the provider's own generated documentation lists every
-attribute.
+The provider manages workspace configuration through the [resource API](/docs/reference/api/resource-api). Each Terraform resource maps to one API kind. Attribute names use snake case, so `passesTo` becomes `passes_to`.
+
+Each resource page describes its fields and any other differences. The provider’s generated documentation lists every attribute.
 
 ## Source
 
@@ -25,8 +22,7 @@ terraform {
 }
 ```
 
-The provider is a release candidate. Terraform selects a release candidate
-only for an exact version, so `version` names one.
+Terraform requires an exact version for release candidates. The example pins `0.1.0-rc.16`, which includes hooks, memories, and the team judge. It doesn’t include [`spotlight_agent`](/docs/reference/terraform/agent). If your module manages named agents, choose a release that includes that resource before planning the import.
 
 ## Provider configuration
 
@@ -47,7 +43,7 @@ uses the login that `spotlight login` keeps.
 | --- | --- | --- |
 | A stored workspace token | `token`, else `SPOTLIGHT_API_TOKEN` | only within its workspace, as its scopes allow |
 | An OIDC trust | `oidc.trust`, else `SPOTLIGHT_OIDC_TRUST` | only within its workspace, as the trust's scopes allow |
-| A login | [`spotlight login`](/docs/reference/cli/spotlight-command#spotlight-login) | as the person who logged in, with their role in each workspace |
+| A login | [`spotlight login`](/docs/reference/cli/spotlight-command#spotlight-login) | as the person who signed in, with their role in each workspace |
 
 - A token and a trust are exclusive. With both, configuration fails with
   `Both a token and an OIDC trust`.
@@ -105,6 +101,7 @@ uses the login that `spotlight login` keeps.
 | [`spotlight_workspace`](/docs/reference/terraform/workspace) | `workspace` | `<slug>` |
 | [`spotlight_team`](/docs/reference/terraform/team) | `team` | `<workspace id>/<key>` |
 | [`spotlight_team_judge`](/docs/reference/terraform/team-judge) | `team-judge` | `<workspace id>/<team key>` |
+| [`spotlight_agent`](/docs/reference/terraform/agent) | `agent` | `<workspace id>/<team key>/<key>` |
 | [`spotlight_line`](/docs/reference/terraform/line) | `line` | `<workspace id>/<team key>/<key>` |
 | [`spotlight_skill`](/docs/reference/terraform/skill) | `skill` | `<workspace id>/<team key>/<key>` |
 | [`spotlight_memories`](/docs/reference/terraform/memories) | `memory-set` | `<workspace id>/<team key>`, with `/<line key>` and `/<station key>` for a line or station |
@@ -120,10 +117,7 @@ uses the login that `spotlight login` keeps.
 
 There is no resource for workspace tokens.
 
-`spotlight_hook`, its list resource, its write-only `signing.secret_wo` and
-the plan-time checks of hook expressions require a provider release that
-includes them. So do `spotlight_memories`, its list resource and the plan-time
-check of its files.
+When upgrading, check the selected version for the resources and list operations you use. For hooks, check support for `signing.secret_wo` and plan-time expression validation. For `spotlight_memories`, check plan-time file validation. The named agent resource and its list operation require a version newer than `0.1.0-rc.16` that includes them.
 
 Every resource has these read-only attributes: `id`, `version` and `address`,
 as the [common fields](/docs/reference/api/resource-api#common-fields) describe.
@@ -160,7 +154,7 @@ Each resource has a list resource of the same name, used in a `list` block in a
 | --- | --- |
 | `spotlight_workspace` | none |
 | `spotlight_team`, `spotlight_secret`, `spotlight_oidc_trust`, `spotlight_runner_pool`, `spotlight_egress`, `spotlight_runner_trust`, `spotlight_workspace_runners` | `workspace_id` |
-| `spotlight_line`, `spotlight_skill`, `spotlight_memories`, `spotlight_harness_profile`, `spotlight_integration`, `spotlight_hook` | `workspace_id`, and optionally `team_id` to list one team's |
+| `spotlight_agent`, `spotlight_line`, `spotlight_skill`, `spotlight_memories`, `spotlight_harness_profile`, `spotlight_integration`, `spotlight_hook` | `workspace_id`, and optionally `team_id` to list one team's |
 
 ```hcl
 list "spotlight_line" "core" {
@@ -183,7 +177,7 @@ Changing any of these attributes replaces the resource.
 | --- | --- |
 | `spotlight_workspace` | `slug` |
 | `spotlight_team` | `workspace_id`, `key` |
-| `spotlight_line`, `spotlight_skill`, `spotlight_harness_profile`, `spotlight_hook` | `team_id`, `key` |
+| `spotlight_agent`, `spotlight_line`, `spotlight_skill`, `spotlight_harness_profile`, `spotlight_hook` | `team_id`, `key` |
 | `spotlight_memories` | `team_id`, `line`, `station` |
 | `spotlight_integration` | `team_id`, `definition.integration` (the read-only `integration`) |
 | `spotlight_secret` | `workspace_id`, `name` |
@@ -216,11 +210,7 @@ warns. The same applies to an egress created without `token`, in the
 
 ## Plan-time expression checks
 
-During `terraform plan`, the provider sends each CEL expression in a
-`spotlight_integration` `definition` and in a `spotlight_hook` (`when` and the
-templated strings in `steps`) to `POST /api/v1/expressions/check`. An expression
-that does not check fails the plan, on the attribute that contains it. The token
-needs the `plan` scope.
+During `terraform plan`, the provider calls `POST /api/v1/expressions/check` for each CEL expression in a `spotlight_integration` definition and in a `spotlight_hook`. For hooks, this covers `when` and templated strings in `steps`. An invalid expression fails the plan at the attribute that contains it. The token must have the `plan` scope.
 
 In HCL, an expression in an integration's `definition` or a hook's `steps` is
 written `$${{ ... }}`, Terraform's escape for a literal `${{ ... }}`. A hook's

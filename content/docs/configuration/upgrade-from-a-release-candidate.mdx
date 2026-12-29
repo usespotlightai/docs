@@ -2,16 +2,14 @@
 type: how-to
 icon: SquarePen
 title: Upgrade from a release candidate to 0.1.0
-description: Set the team judge that 0.1.0 requires, size each line's month for calibration, and see what else changed.
+description: Configure the required team judge and budget for calibration before upgrading to 0.1.0.
 ---
 
 ## Breaking change: the team judge is required
 
-Spotlight 0.1.0 has no default judge. Each team must set a
-[`spotlight_team_judge`](/docs/reference/terraform/team-judge). Until it does,
-its judging is held, and calibrations and searches wait.
+Spotlight 0.1.0 has no default judge. Configure a [`spotlight_team_judge`](/docs/reference/terraform/team-judge) for each team. Until you do, judging, calibration, and searches remain on hold.
 
-1. Pin the provider at `0.1.0-rc.16`, or `0.1.0` once it is out:
+1. Pin a provider that supports the team judge. This example uses `0.1.0-rc.16`. If your module includes [`spotlight_agent`](/docs/reference/terraform/agent), use a version that supports both resources.
 
    ```hcl
    terraform {
@@ -53,26 +51,21 @@ its judging is held, and calibrations and searches wait.
 
 4. Run `terraform apply`. Held judging starts at once.
 
-Readings from before 0.1.0 were not judged by a team judge, so each station
-calibrates again.
+Spotlight recalibrates each station because results from before 0.1.0 used a different judging process.
 
 ## Calibration budgets
 
-- A sized calibration ceiling covers every task it replays and all its judging.
-- Judging is the main cost: about $50 per station on `claude-opus-5-5` at `medium`.
-- A calibration's judging counts against the line's `monthly_ceiling`.
-- A calibration that runs out of budget pauses, and resumes once it has room.
-- A pause on the line's month names the `monthly_ceiling` it needs, and offers
-  **Propose $X**. See [A paused calibration](/docs/reference/app/replays#a-paused-calibration).
+Include both replay and judging costs when setting the calibration ceiling. Judging accounts for most of the cost, about $50 per station with `claude-opus-5-5` at `medium` effort. It counts toward the line’s `monthly_ceiling`.
+
+Calibration pauses when it runs out of budget and resumes when funding becomes available. If the monthly limit caused the pause, Spotlight shows the required `monthly_ceiling`. Select **Propose $X** to request that amount. See [A paused calibration](/docs/reference/app/replays#a-paused-calibration).
 
 ## Other changes
 
 - A pattern search marks its claim once per run.
-- A cost search tries the station's cheaper models one at a time, cheapest first.
-- A run opens its pull request with `spotlight tools call pull-request`, not by asking a person.
-- A resumed run that already opened its pull request no longer owes one.
-- A task's next attempt leaves a kept sandbox whose runner image was updated.
-- Maintenance finds stations that ask a person to approve what they then do.
+- A cost search tests cheaper models one at a time, starting with the least expensive.
+- Runs open pull requests directly with `spotlight tools call pull-request`. If the run resumes, it doesn’t need to open a second pull request.
+- If the runner image changes, the next attempt leaves the previous sandbox.
+- Maintenance identifies stations where agents ask people to approve work they then carry out.
 
 ## Related
 

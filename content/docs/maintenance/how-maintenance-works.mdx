@@ -2,45 +2,20 @@
 type: concept
 icon: Lightbulb
 title: How maintenance works
-description: How Spotlight learns from your corrections, groups the mistakes people keep correcting into patterns, and turns each pattern into a fix at the highest layer it can, with a check that the fix catches the old mistakes.
+description: How Spotlight groups corrections across tasks and helps your team decide what to fix.
 ---
 
-Maintenance starts from your corrections. Each time a person on the team fixes
-an agent's work, by a message, a send-back or a push of their own, Spotlight
-records it. When the same mistake comes back on several tasks, Spotlight shows
-it to the team as a pattern, and the team can turn it into a fix that stops
-the mistake for good.
+Spotlight records corrections when a teammate sends feedback, sends work back, or pushes a fix. When the same mistake recurs across tasks, Spotlight shows your team a pattern. Your team can then decide whether to address the underlying cause.
 
-In the docs' view, a team that corrects the same mistake by hand each week
-pays for it each week. A prompt or a memory can ask the agents not to repeat
-it, but an agent can still miss the request. A lint rule, a type or a test
-cannot be missed. So maintenance tries to move each repeated correction as
-high up as it can go: into the code first, then into a check, and into prose
-only last.
+Each time someone fixes the same mistake, the team pays for it again. A prompt or memory can remind the agent, but it can miss the instruction. A test, type, or lint rule can catch the mistake automatically. That’s why maintenance prefers to fix the underlying code first, add a check second, and rely on written guidance last.
 
 ## Corrections
 
-A correction is one thing a team member did to fix an agent's work on a
-task, after an agent run on it:
+Spotlight looks for fixes to an agent’s work after a run on a task. A message sent before the first run is part of the brief. Only work on the line’s own repositories counts.
 
-- a message on the task;
-- a send-back, or a hold as wrong, with its reason;
-- a review comment on the task's pull request;
-- a push to the task's branch over the agent's commits;
-- a revert of the task's merged pull request.
-
-A message before any agent run is a brief, not a correction. Text from a
-person who is not on the team, such as an outside reviewer, is never a
-correction. In the docs' view, that keeps text from outside the team out of an
-agent's brief. Only the work on the line's own repositories counts.
-
-A review comment counts when GitHub marks its author as an owner, member or
-collaborator of the repository. A comment from a bot never counts. Spotlight
-cannot link a GitHub login to a team member, so it does not check that the
-author is on the team.
-
-A person who fixes the agent's work outside the task, such as in a later pull
-request of their own, makes no correction that Spotlight sees.
+- **On the task**, a team member’s message, a send-back, or a hold that marks the work as wrong can count as a correction. Spotlight includes the reason for the send-back or hold.
+- **On the pull request**, Spotlight considers new review comments from authors GitHub identifies as owners, members, or collaborators. It skips bot comments and replies. GitHub’s repository association determines eligibility here, independently of Spotlight team membership.
+- **In Git**, a push over the agent’s commits on the task branch or a revert of the merged pull request can count. A separate follow-up pull request that fixes the same problem falls outside the task’s history.
 
 ## Patterns
 
@@ -72,7 +47,7 @@ Each pattern has one of three types, for where the cause is:
   starting from the wrong branch.
 
 A pattern waits for the team once it has 3 corrections on at least 2 tasks
-within 14 days. Before that, it is only watched. In the docs' view, one
+within 14 days. Before that, it is only watched. One
 correction can be a matter of taste, and the same correction on two tasks is
 a habit of the agents. Patterns are ranked by their corrections times their
 tasks within those 14 days.
@@ -96,7 +71,7 @@ it. Each type goes where its cause is:
   it in the inbox, Spotlight writes it into a memory pull request for a person
   to merge.
 
-Spotlight shows a pattern before it files anything. In the docs' view, a
+Spotlight shows a pattern before it files anything. A
 pattern is a guess by a model, and a person who reads the corrections can
 tell a real habit from noise. A line can set `file = "automatic"` to file
 `codebase` patterns as soon as they are ready. The limits stay the same: one
@@ -152,7 +127,7 @@ that closes with no merge dismisses its pattern the same way.
 Each line's section of the Patterns tab shows whether maintenance helps:
 
 - corrections per run on the line's stations in the last 30 days, against the
-  30 days before. Runs that were refused, cancelled, or ended on a setup or
+  30 days before. Runs that were refused, canceled, or ended on a setup or
   infrastructure failure are not counted;
 - how many times people filed and dismissed patterns;
 - how many maintenance tasks merged, and how many closed without a merge.
@@ -162,7 +137,7 @@ Each line's section of the Patterns tab shows whether maintenance helps:
 
 ## Related
 
-- [Fix the mistakes people keep correcting](/docs/maintenance/fix-the-mistakes-people-keep-correcting)
+- [Fix recurring mistakes](/docs/maintenance/fix-the-mistakes-people-keep-correcting)
 - [Patterns](/docs/reference/app/insights#patterns)
 - [Maintenance fields](/docs/reference/terraform/line#maintenance-fields)
 - [Team memory](/docs/reference/glossary#memory)

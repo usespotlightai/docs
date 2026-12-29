@@ -2,10 +2,10 @@
 type: reference
 icon: BookText
 title: Egress
-description: The egress sidecar of each sandbox and the shared egress of push pools, what each allows and blocks, which secrets it injects into requests to which hosts, what it records, and the responses it returns.
+description: Egress proxy modes, network rules, and how the proxy adds credentials to outbound requests.
 ---
 
-Egress is the proxy between a sandbox and the network. It has two forms:
+Egress proxies traffic between the sandbox and the network. Spotlight supports two deployment modes.
 
 | Form | Command | Serves |
 | --- | --- | --- |
@@ -68,12 +68,12 @@ Egress applies the same rules to these requests as to requests from the
 sandbox, and the relay passes its answers back unchanged. When the relay cannot
 reach egress, it answers `502`.
 
-A runner without `SPOTLIGHT_EGRESS_URL` opens the relay when the first proxy
-variable that is set, in the order `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`,
-`http_proxy`, is an `http` address with a password. If the relay cannot open,
-the runner logs
-`could not open the proxy relay, so the agent gets the egress address with its password`,
-and the agent gets the proxy address of the sandbox.
+A runner without `SPOTLIGHT_EGRESS_URL` opens the relay when a proxy variable
+holds an `http` or `https` address with a password. It uses the first such
+variable, in the order `HTTPS_PROXY`, `https_proxy`, `HTTP_PROXY`, `http_proxy`,
+`ALL_PROXY`, `all_proxy`. If the relay cannot open, the runner logs
+`could not open the proxy relay, so the work fails`, and the run fails before
+the agent starts.
 
 ## Allowed hosts
 
@@ -368,11 +368,7 @@ Egress calls Spotlight with its egress token as a bearer token:
 
 ### The runner's local proxy
 
-A runner given `SPOTLIGHT_EGRESS_URL` sends its own calls to Spotlight, its git
-traffic and the working copy archives through egress, in `CONNECT` tunnels. After
-it claims its work, it gets the list of bound hosts from egress, and opens the
-runner's local proxy at `127.0.0.1:3128`. A bound host is a host that a secret
-of the run is bound to, if the allow-list allows it.
+When `SPOTLIGHT_EGRESS_URL` is set, the runner uses `CONNECT` tunnels through egress for Spotlight requests, Git traffic, and working copy archives. After claiming work, it fetches the list of bound hosts and starts its local proxy at `127.0.0.1:3128`. A host qualifies only if the allowlist permits it and a run secret is bound to it.
 
 The harness, the setup commands and the change stack checks get the local proxy
 in their environment:
@@ -409,7 +405,7 @@ value comes from the pool's `provision.egressTraffic`, through
 If the local proxy cannot open, the runner logs
 `could not open the local proxy, so the work fails`, and the run fails before
 the agent starts. A change stack check fails too, and the runner logs
-`could not check, because the local proxy did not open`. If the authority of the
+`could not check, because the proxy for the agent did not open`. If the authority of the
 local proxy cannot be added to the bundles, the runner logs
 `could not trust the authority of the local proxy, so TLS through it can fail`.
 
