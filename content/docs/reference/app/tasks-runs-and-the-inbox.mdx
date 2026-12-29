@@ -19,7 +19,7 @@ A task occupies one station on a line at a time. Agents work on the task during 
 | Assignee | The person responsible for answering the task’s questions in **Inbox**. Tasks you create go to you. For a task opened by a happening, Spotlight checks `opens.assignBy.email` first, then the line’s [`defaultAssignee`](/docs/reference/terraform/line#line-fields). If neither identifies a member, the task remains unassigned. See [Questions for the team](#questions-for-the-team). |
 | Followers | Everyone who authored or co-authored a note in the task’s conversation. See [Following](#following). |
 | Created by | The creator’s name for tasks created by a person. |
-| Maintenance pattern | On a [maintenance task](/docs/reference/glossary#maintenance-task) only: the summary of the pattern it was filed to fix, linked to the pattern's page. Hovering shows `Fixes a mistake people corrected: <n> corrections on <m> tasks`. |
+| Maintenance pattern | On a [maintenance task](/docs/reference/glossary#maintenance-task) only: the summary of the pattern it was filed to fix, linked to the pattern's page. Hovering shows `Fix for a recurring issue: <n> corrections on <m> tasks`. |
 | Attachments | Files given with the task. See [Attachments](#attachments). |
 | Pull request | The pull request the task opened, or the one it reviews. |
 | Marks | The handles the task is known by outside Spotlight. See [GitHub events](/docs/reference/events/github-events#marks). |
@@ -265,8 +265,8 @@ and the next run or attempt of the task starts with the line
 `These background tasks stopped when your last sandbox stopped: <tasks>. Run them again if you still need them.`
 
 A run's steps show the wait as "Waited for", a turn that the agent started by
-itself as "Continued automatically", the reminder as "Reminded the agent to hand
-over", background work that stopped as "Stopped", and each Claude Code
+itself as "Continued automatically", the reminder as "Reminded",
+background work that stopped as "Stopped", and each Claude Code
 subagent as one "Delegated" step with what the subagent was asked, what it
 did, and its answer.
 
@@ -286,7 +286,7 @@ command or description.
 
 | Mover | How | Placed | Effect |
 | --- | --- | --- | --- |
-| Person | Dragging on the board, the selection bar's "Move to", or the task's "Station" property. Only from the backlog to a work station, from a work station to the backlog, from anywhere to the completed station, or within one station. Any other move is denied with `422` and `Can’t move the task from <from> to <to>. <reason>`, where `<reason>` is `Completed tasks can’t be moved.` or `Only runs move a task between work stations.` | Below the task it is dropped under (`afterTaskId`), or at the top. | A `passed` note `Moved to <Station>.` is written. |
+| Person | Dragging on the board, the selection bar's "Move to", or the task's "Station" property. Only from the backlog to a work station, from a work station to the backlog, from anywhere to the completed station, or within one station. Any other move is denied with `422` and `Can’t move the task from <from> to <to>. <reason>`, where `<reason>` is `Completed tasks can’t be moved.` or `Only runs can move tasks between active stations. You can send a finished task back to an earlier station or to a destination configured for its current station.` | Below the task it is dropped under (`afterTaskId`), or at the top. | A `passed` note `Moved to <Station>.` is written. |
 | Reaction | A happening that a line's reaction names, when the task has no current run. See [`spotlight_line`](/docs/reference/terraform/line). | At the top of the station. | A `passed` note in the world voice, carrying the happening's message, or else its summary. |
 | Deferred move | The run that worked on the task when a reaction became a deferred move ends other than by passing the task on. | At the top of the station. | A `passed` note in the station voice, `Moved to <Station> when the run ended. An event arrived while the run was in progress.`, followed by the run's note if it gave one; for a failure or a lost runner, that ending's note with its failure; for a missing outcome, that ending's note; for a console stop, `A person stopped the run.` |
 
@@ -344,7 +344,8 @@ that reads "Waiting for you" when it waits for you. Once a later `answered` or
 `passed` note is written, the row reads "Answered" for everyone. The row links
 to the inbox item. The Runs
 list's "Waiting for you" view shows only the runs that wait for you;
-with none, it reads `Nothing is waiting for you. Switch to All to see every run.`
+with none, it reads `Nothing is waiting for you` and `Runs awaiting your review
+appear here.`
 
 The Run page of a run that waits for you shows "Waiting for you" with
 "Answer in the inbox", or "Open in the inbox" when a message does not answer
@@ -453,7 +454,7 @@ Counts of runs that ran leave out canceled runs.
 
 | When | Placeholder | Accessible name |
 | --- | --- | --- |
-| A message from you answers the question the run waits on: it [waits for you](#waiting-for-you), or you drive the task's hold, and the question is not an approval. | `Answer the question to continue the run…` | `Answer <Station>` |
+| A message from you answers the question the run waits on: it [waits for you](#waiting-for-you), or you drive the task's hold, and the question is not an approval. | `Reply to continue the run…` | `Answer <Station>` |
 | A message from you drives the next turn of the task's hold (`yourMessage` is `drives`). | `Tell the agent what to do next…` | `Message <Station>` |
 | A message from you sends the finished task back to its station (`yourMessage` is `reopens`). | `Describe what needs to change…` | `Send back to <Station>` |
 | An agent chat holds the task (`yourMessage` is `waits-for-chat`). | `Send a message to the agent chat holding this task…` | `Message <Station>` |
@@ -468,10 +469,9 @@ runner has a lease on the run and the composer is empty, "Send" becomes "Stop".
 
 Once the task has left the run's station, the composer talks to the newest
 run at the task's new station, and its label names that station. If no run
-is there yet, the composer is closed and reads `The task has moved to
-<Station>. Messages here reach no one.` Until the page knows the task's new
-station, it reads `The task has moved on from this station. Messages here
-reach no one.`
+is there yet, the composer is closed and reads `This task moved to <Station>.
+Replies are closed here.` Until the page knows the task's new
+station, it reads `This task moved to another station. Replies are closed here.`
 
 Where a message from you would be refused, the composer is closed and says
 why:
@@ -565,7 +565,7 @@ for more than one reason, the reasons are joined with `; `.
 | `secret_awaiting_value: Secret <NAME> has no value. Station: <station>` | The station's harness profile injects a secret, or puts one in the sandbox, that awaits a value. Code `refused`. See [Value](/docs/reference/terraform/secret#value). |
 | `secret_sandbox_not_allowed: Secret <NAME> does not allow its value in a sandbox. Set sandbox = "env" on the secret. Station: <station>` | The station's harness profile puts a secret in the sandbox with `env`, but the secret has `sandbox = "stand-in"`. Code `refused`. See [Sandbox](/docs/reference/terraform/secret#sandbox). |
 | `No runner was provisioned after <n> attempts. Last failure: <failure>` | No push pool started a runner. See [Provision call failures](/docs/reference/events/provision-call#failures). Code `unprovisioned`. |
-| `Hooks did not answer after <n> tries. Last error: <reason>` | Its `run.starting` hooks went unanswered on every attempt. Code `hooks-unanswered`. |
+| `No answer came on whether the run may start after <n> tries. Last error: <reason>` | Its `run.starting` hooks went unanswered on every attempt. Code `hooks-unanswered`. |
 
 A run whose runner is lost, or that times out, on its last attempt is noted
 `The run did not finish after <n> attempts. Spotlight does not try it again.`, with the
@@ -608,21 +608,10 @@ Its `toolsOnMarks` lists the tools the run also had because its task had a
 mark that they are [enabled on](/docs/reference/terraform/integration#enabled-on-a-mark).
 They are not part of the config.
 
-The web app words each change as one phrase in what a search candidate
-changes:
-
-| Change | Phrase |
-| --- | --- |
-| Prompt | `Prompt changed`, `Prompt added`, `Prompt removed` |
-| Harness, model, effort, image, profile | `<Part> <was> → <now>`, `<Part> set to <now>`, `<Part> <was> removed` |
-| Profile settings | `Profile <key> settings changed` |
-| Repository | `Repository <name> added`, `Repository <name> removed`, `Repository <name> setup changed` |
-| Skill | `Skill <key> added`, `Skill <key> removed`, `Skill <key> changed` |
-| Tool | `Tool <name> added`, `Tool <name> removed` |
-| Decisions, memories | `Decisions on`, `Decisions off`, `Memories on`, `Memories off` |
-| Judge | `Judge added`, `Judge removed`, `Judge claims changed` |
-
-For example: `Effort high → xhigh`.
+The web app shows what a search candidate changes as a plan: the parts of the
+config that were added, removed or changed, each with its value before and
+after. A repository with another setup command reads `setup changed`, and a
+profile with other settings `settings changed`.
 
 ### Starting point
 
@@ -684,7 +673,7 @@ what the metered tool calls cost as "Tool models", when it is more than zero,
 also when the run has no "Cost". When the run's usage is unknown, the run's row
 shows `∑?` in place of the cost, and its details show "Cost" as `Unknown`.
 The Insights "Cost" tab adds the runs' costs up and gives each station's
-"Cache read", "Cache write" and "Input" tokens under "Read from cache", where
+"Cache read", "Cache write" and "Input" tokens under "Cache share by station", where
 a count the harness did not report reads `not reported`; see
 [Cost](/docs/reference/app/insights#cost). There, a count under 1,000 is shown
 whole, a larger one in thousands (`3.1k`) or millions (`2.4M`) to one decimal.
@@ -1116,18 +1105,19 @@ assigns it to that person.
 The row and the item look the same as for the assignee. The first member who
 answers the conversation or resolves it becomes the task's assignee. Only a
 team member can be assigned, so an answer or a resolve from anyone else
-fails with `403`, `Task <id> waits for its team. The first answer assigns the
-task, so only a member of the team can answer it. Workspace admins who are not
-on the team cannot.` A resolve says `Resolving it assigns the task, so only a
-member of the team can resolve it.` in place of the middle sentence. A workspace owner or admin who is not on the team
+fails with `403`, `Task <id>: Only team members can reply. The first reply
+assigns the task to the sender. Workspace admins must also be team members.` A
+resolve says `Only team members can resolve this request. Resolving it assigns
+the task to you.` in place of the first two sentences. A workspace owner or
+admin who is not on the team
 can still message the task's runs, move the task, assign it to a member, and
 drive or resume a hold (see
 [Team access](/docs/reference/roles-and-permissions#team-access)). A message
 that would put the task on hold assigns it too, so from them it fails with
-`403`, `Task <id> goes on hold when you message it. A hold assigns the task, so only a member of the team can message it. Workspace admins who are not on the team cannot.` A message
+`403`, `Task <id>: Only team members can send messages. Sending a message puts the task on hold and assigns it to you. Workspace admins must also be team members.` A message
 on the run page that answers the conversation counts as an answer, under the
 same rules: on a task with no assignee it fails from a person who is not a
-team member with `403`, `Task <id> waits for its team. The first answer assigns the task, so only a member of the team can answer it. Workspace admins who are not on the team cannot.`,
+team member with `403`, `Task <id>: Only team members can reply. The first reply assigns the task to the sender. Workspace admins must also be team members.`,
 and it fails with `409` once another person is the assignee. A reply in the task's Slack thread that answers
 it assigns the task to the member that Spotlight matches to the reply, if there
 is one. The conversation then leaves the inboxes of the other members, unless
@@ -1177,10 +1167,10 @@ the [searches](/docs/reference/app/searches#notices) of the team's stations. Not
 | --- | --- | --- | --- |
 | Spotlight opens a config pull request | `ended` | `Spotlight opened a config pull request for the <station> station` | "Review the pull request", to the pull request on GitHub, and "Open the station" |
 | A config pull request could not be opened | `ended` | `Couldn’t open the configuration pull request for the <station> station` | "Open the station" |
-| A search ends with no pull request after it stalled on causes outside the config | `advice` | `The search of the <station> station stalled on causes outside the config` | "Open the station" |
+| A search ends with no pull request after it stalled on causes outside the config | `advice` | `Issues outside the configuration blocked the search for the <station> station` | "Open the station" |
 | A search that the reader requested a candidate of picks no candidate | `ended` | `Spotlight did not open a config pull request for the <station> station` | "Open the station" |
 | A search that the reader requested a candidate of opens a pull request for another candidate | `ended` | `Spotlight opened a config pull request for another candidate of the <station> station` | "Open the station" |
-| A search that the reader requested a candidate of stops before a result | `ended` | `The search of the <station> station stopped before a result` | "Open the station" |
+| A search that the reader requested a candidate of stops before a result | `ended` | `Search stopped before producing a result for the <station> station` | "Open the station" |
 | Spotlight skips a search because the search ceiling is too low, no runner can start the search agent's harness, the replay set is noisy, the judge is unstable or the checks are flaky | `advice` | `Spotlight cannot search the <station> station` | "Open the station" |
 | A config change's [outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict) is Worse on a measure | `advice` | `The <station> station got worse after its config change in <owner>/<repo>#<n>`, or without ` in <owner>/<repo>#<n>` when no config pull request is known | "Review the pull request", when one is known, and "Open the station" |
 | A mistake that people keep correcting becomes a [pattern](/docs/maintenance/how-maintenance-works) that waits for the team | `pattern` | `People keep correcting the agents for the same thing: <summary>` | "Open the pattern", to the pattern's page |
@@ -1275,9 +1265,9 @@ written:
 - When a person pushes commits to the branch, GitHub's **Update branch**
   included, Spotlight stops changing that pull request. The inbox shows its
   pull request as changed by a person. **Dismiss** on a memory in it is refused
-  with `This memory is in pull request <url>, which a person pushed commits to,
-  so Spotlight no longer changes it. Remove the memory from the pull request
-  by hand, or close the pull request.` Memories of the task remembered later go
+  with `Someone pushed commits to pull request <url>, so Spotlight has stopped
+  updating it. Remove this memory from the pull request manually or close the
+  pull request.` Memories of the task remembered later go
   into a new pull request once that one is merged or closed.
 - Spotlight records a pull request as merged or closed from GitHub's webhook,
   and also checks every open memory pull request on GitHub once an hour, so a
@@ -1378,10 +1368,13 @@ The item shows:
 | Part | Shows |
 | --- | --- |
 | Heading | `Alert fired at <station>`, with the day it fired. |
-| Reading | What the runs did, then the alert rule, with cost in the currency of the station's runs. For a rate, `<value> of the last <over> runs <did>.`, where `<did>` is "were sent back", "were accepted", "were merged", "failed" or "failed their checks". For cost, `The last <over> runs cost <value> each on average.` For `risesBy` and `fallsBy`, the comparison follows before the full stop: `, up from <value> in the <over> before`, or `down from` or `the same as`. Then `The alert is set at a <change>-point rise.` (or `fall`), `a rise of <threshold>` for cost, or `The alert is set at above <threshold>.` (or `below`). With `over` set to 1, `the last run` and `the one before`, with "was sent back", "was accepted", "was merged", "failed" or "failed its checks", and `The last run cost <value>` for cost. |
-| Recovery | `The station has been back under the threshold since <day>.`, or `over` in place of `under` for `fallsBy` and `below`, once the alert has resolved. |
-| Chart | The measure over the `over` measured runs up to each run, from 2 × `over` runs before the run that fired it to `over` runs after. Its legend names "Alert level" with the threshold, for `above` and `below`; "Before" with the measure over the runs before, for `risesBy` and `fallsBy`; and "The run it fired at". It is drawn from the station's latest 500 runs; without that run among them, it reads `There is no chart to show. The runs behind this alert are deleted.` |
-| Links | "Open the station", which opens its page; "Open in Insights", which opens the [Stations tab](/docs/reference/app/insights#runs) at the station's row, `#station-<stationId>`, over the shortest period that covers the day it fired; and "Improve", while the station is on one of the team's lines, which opens a new private chat with the station attached. |
+| State | `Firing since <day>`, or once the alert has resolved, `Back under the <level> alert level since <day>`, with `over` in place of `under` for `fallsBy` and `below`. For `risesBy` and `fallsBy` it reads `Back under the alert since <day>` or `Back over the alert since <day>`. |
+| Measure | For a rate, `<value> of the last <over> runs`. For cost, `<value> each on average over the last <over> runs`, in the currency of the station's runs. With `over` set to 1, `<value> of the last run` or `<value> for the last run`. |
+| Timed out | For the failed rate, `<n> runs`, when any of them timed out. |
+| Before | For `risesBy` and `fallsBy`, `<value> over the <over> runs before`. |
+| Alert | The alert rule. |
+| Chart | The measure over the `over` measured runs up to each run, from 2 × `over` runs before the run that fired it to `over` runs after. A line marks the alert level for `above` and `below`, or the measure over the runs before for `risesBy` and `fallsBy`. Hovering over a run shows when it ended, the measure, "Alert level" or "Before" with its value, and "Fired here" on the run that fired it. It is drawn from the station's latest 500 runs; without that run among them, it reads `The runs associated with this alert have been deleted.` |
+| Links | "Open in Insights", which opens the [Stations tab](/docs/reference/app/insights#runs) at the station's row, `#station-<stationId>`, over the shortest period that covers the day it fired; and "Ask the agent", while the alert fires and the station is on one of the team's lines, which opens a new private chat with the team's oldest agent and the station attached. |
 
 ### Requests to connect
 
@@ -1423,9 +1416,9 @@ first", or when the harness profile's `ask` rules match a harness action. See
 | `approved` | Approved. The grant is spent by the call it allows. |
 | `dismissed` | Dismissed. The dismissal stays valid. |
 
-In the inbox, the card's title reads "Waiting for your approval" while it is
-`pending`, then "Request approved", "Request approved with changes" or "Request
-dismissed". An undecided card offers copy and, for a tool call with inputs,
+In the inbox, the card's title asks [what the agent wants](#what-the-agent-wants)
+while it is `pending`, then reads "Request approved", "Request approved with
+changes" or "Dismissed". An undecided card offers copy and, for a tool call with inputs,
 edit, beside "Dismiss" and "Approve". For a call that asks because of a
 person's own rule, everyone else sees `Only <Name> can approve this`, with
 "Approve" turned off and edit hidden.
@@ -1459,9 +1452,9 @@ rule for it as well as the team's. Of the two, the stricter wins:
 
 | Team | Person | Result |
 | --- | --- | --- |
-| Runs without asking | Allow | The call runs. |
+| Runs without asking | Team default | The call runs. |
 | Runs without asking | Ask me first | The call waits, and only that person can approve it. The ask reads `<Name> wants to approve each call made with their <Integration> connection.`, with `The person` when the person has no name. |
-| Needs approval | Allow | The call waits, and the task's assignee can approve it. |
+| Needs approval | Team default | The call waits, and the task's assignee can approve it. |
 | Needs approval | Ask me first | The call waits with the team's reason, and only that person can approve it. |
 | Either | Block | The call never runs. The call fails with `<tool> was not used, so nothing was sent: <person> blocks it on calls made with their connection.`, or `the person it acts as` in place of `<person>` when the person has no name. |
 
@@ -1518,11 +1511,11 @@ It is kept with the approval and never passed to the tool.
 - A call made while an answer from a person is still pending keeps the first intent.
 - A harness permission has none.
 
-| Approval | Shown above the call |
+| Approval | Title of the card |
 | --- | --- |
-| With an intent | `Spotlight would like to <intent>.` |
-| Without one | `Spotlight would like to use <name>. <because>` |
-| Approved with changed inputs | `Spotlight asked to <intent>. You edited its inputs.`, with `use <name>` in place of a missing intent. |
+| With an intent | `<Intent>?` |
+| Without one | `Approve this request?` |
+| Approved with changed inputs | `Request approved with changes` |
 
 ## Chats
 
@@ -1540,8 +1533,7 @@ A private chat keeps its harness and repositories for the life of the chat. Each
 
 **Chats without a named agent.** The message box reads **Reply…**. The picker shows the harness, model, and effort. Repositories are read-only. You can change the model and effort for your next reply and subsequent messages. The app sends those settings with each reply. Unset values appear as **Default**. If the harness offers no models, **Model** is disabled. If it offers no effort levels, **Effort** is hidden. While the agent works, the chat shows **The agent is working…** and **Stop** replaces **Send** when the message box is empty.
 
-A chat started from a station's "Improve", "Ask the agent" or "Review with
-the agent" names that station. Its agent is briefed to write the station's runs with
+A chat started from "Ask the agent" at a station names that station. Its agent is briefed to write the station's runs with
 [`spotlight history`](/docs/reference/cli/agent-commands#spotlight-history) and
 to propose one change at a time, as a unified diff of the station's block in
 the line's `spotlight_line` resource and of its prompt file,
@@ -1572,8 +1564,8 @@ naming a line and a station by key.
 
 | State | Card title | Next |
 | --- | --- | --- |
-| `open` | Waiting for your approval | `accepted`, or `dismissed` |
-| `accepted` | Creating the task | `created`, or back to `open` if the task cannot be created |
+| `open` | Create this task? | `accepted`, or `dismissed` |
+| `accepted` | Creating task… | `created`, or back to `open` if the task cannot be created |
 | `created` | Task created | |
 | `dismissed` | Dismissed | |
 
@@ -1620,8 +1612,8 @@ The pull request shows in the chat as a card:
 
 | State | Card title | What the card offers |
 | --- | --- | --- |
-| On hold for the chat | On hold for this chat | "Open task", and "Send to line" |
-| The line has the task | Handed to the line | "Open task" |
+| On hold for the chat | Send this task to the line? | "Open task", and "Send to line" |
+| The line has the task | Sent to line | "Open task" |
 | The task completed | Task completed | "Open task" |
 | The task was deleted | Task deleted | Nothing |
 

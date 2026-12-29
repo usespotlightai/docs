@@ -22,9 +22,9 @@ shows its search policy under "Automatic improvement", after "Line", when the
 station has one. While the policy is on, "Searches" reads `Every <period>`, as
 in `Every 7 days`, and "Budget" `Up to <ceiling> a search`, as in
 `Up to $10 a search`. While it is off, "Searches" reads "Off". While it is on,
-hovering the title shows `Spotlight searches for a better config of this
-station and opens a pull request for it. A search often spends less than its
-ceiling. The stations of the line share one monthly ceiling.`, then:
+hovering the title shows `Spotlight searches for a better station configuration
+and opens a pull request. Searches often cost less than the limit. All stations
+on this line share a monthly limit.`, then:
 
 | Row | Shows |
 | --- | --- |
@@ -566,8 +566,9 @@ When a change to the line is applied, Spotlight compares the station's live
 config with each of its `opened` pull requests. When the live config matches
 neither the config the pull request started from nor the one it proposes, the
 pull request is stale: it moves to `closing`, Spotlight closes it on GitHub and
-comments `Spotlight closed this pull request. The station's live config changed
-after this pull request opened.` A pull request that already merged or closed
+comments `Spotlight closed this pull request: the station's live config changed
+after the search behind it started.` A pull request that already merged or
+closed
 on GitHub settles as `merged` or `closed` instead. When GitHub answers with an
 error that trying again cannot fix, or 5 tries to close it fail, the pull request settles as
 `closed` with the failure recorded. A merged pull request is never closed as
@@ -607,7 +608,8 @@ that. A merged or stale-closed pull request sends no notice.
 | `github-error` | GitHub answered with an error. |
 
 Each comes with Spotlight's message, such as
-``Terraform computes `prompt` from `local.build_prompt`. Please change it by hand.``,
+``Terraform computes `prompt` from `local.build_prompt`. Edit it manually in the
+Terraform source.``,
 which the [notice](#notices) gives as `Reason: <message>`.
 
 ## Notices
@@ -623,8 +625,8 @@ not become the pull request; see below.
 | --- | --- | --- | --- |
 | Spotlight opened a pull request for the picked candidate | `ended` | `Spotlight opened a config pull request for the <station> station` | `Candidate <name> changes <attributes>.`, then `Held-out gain: <gain> points`, or for a search that aims for the same success for less, `Cost per run: <cost> <currency>, against <cost> <currency> for the live config`. Also links to the pull request on GitHub with "Review the pull request". |
 | The pull request could not be opened | `ended` | `Couldn’t open the configuration pull request for the <station> station` | `Candidate <name> changes <attributes>.`, `Reason: <message>`. |
-| A search ended with no pull request after it [stalled](#stalls) on causes outside the config | `advice` | `The search of the <station> station stalled on causes outside the config` | One point per task, as under [Reflection results](#reflection-results). |
-| A search left its best candidate to a person (`needs-a-person`) | `advice` | `Review the proposed configuration for <station>` | `Candidate <name>: <finding>`, for each candidate the hiding checks held, then `Spotlight opens no config pull request for such a candidate by itself. If it fixes the cause, open its pull request from the pattern in Insights, or make the change to the station config yourself.` |
+| A search ended with no pull request after it [stalled](#stalls) on causes outside the config | `advice` | `Issues outside the configuration blocked the search for the <station> station` | One point per task, as under [Reflection results](#reflection-results). |
+| A search left its best candidate to a person (`needs-a-person`) | `advice` | `Review the proposed configuration for the <station> station` | `Candidate <name>: <finding>`, for each candidate the hiding checks held, then `Spotlight opens no config pull request for such a candidate by itself. If it fixes the cause, open its pull request from the pattern in Insights, or make the change to the station config yourself.` |
 | A search was [skipped](#skip-reasons) for a reason a person must fix | `advice` | `Spotlight cannot search the <station> station` | Advice by reason, below. |
 
 `the <station> station` reads `a station` when the station has no name to
@@ -648,17 +650,17 @@ If none of the candidates you requested becomes the pull request, Spotlight send
 | --- | --- | --- | --- |
 | The search picked no candidate | `ended` | `Spotlight did not open a config pull request for the <station> station` | Why, by `reason`, below. |
 | The search picked another candidate | `ended` | `Spotlight opened a config pull request for another candidate of the <station> station` | `Candidate <name> became the config pull request.` |
-| The search stopped before a result, because search was turned off, the station left its line or the live config's replay failed | `ended` | `The search of the <station> station stopped before a result` | `A person turned off search for the station.`, `The station is no longer on the line.` or `The replay of the live config failed.` |
+| The search stopped before a result, because search was turned off, the station left its line or the live config's replay failed | `ended` | `Search stopped before producing a result for the <station> station` | `A person turned off search for the station.`, `The station is no longer on the line.` or `The replay of the live config failed.` |
 
 | `reason` | Point |
 | --- | --- |
 | `no-candidate` | `No candidate did better than the live config on the searched tasks.` |
 | `no-held-out-gain` | `No candidate did better than the live config on the held-out tasks.` |
 | `not-cheaper` | `No candidate cost less per run than the live config.` |
-| `over-regression-limit` | `The best candidate failed more tasks than the regression limit of the line allows.` |
+| `over-regression-limit` | `The best candidate regressed on more tasks than its regression limit allows.` |
 | `likely-overfit` | `The best candidate did better on the searched tasks only, not on the held-out tasks.` |
 | `station-gone` | `The station is no longer on the line.` |
-| `pull-request-open` | `A config pull request for the station is open.` |
+| `pull-request-open` | `A proven fix waits for the station's open config pull request.` |
 | `rejected-before` | `A person closed a config pull request with the same config before.` |
 
 A requested candidate's point reads:
