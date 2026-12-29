@@ -34,13 +34,27 @@ depth three on one line goes before a run at depth one on another.
 
 Suppose one eligible run is ready for code review and another is waiting for triage. If review is deeper in the line, the next available runner takes the review. That helps work already in progress finish sooner. It also means a steady stream of deeper runs can keep new requests waiting. This trade-off matters only when runs compete for capacity.
 
-## Chats go ahead of everything
+## People and questions go first
 
-A host claims a chat run the same way it claims a task run. Chat runs have a fixed priority of 1000, higher than the station depth on a typical line. When both runs can use the next available slot, the chat normally gets it. This keeps someone waiting for a reply from having to wait for the task queue to clear.
+A run goes ahead of every station when someone waits for it:
+
+| Run | Priority |
+| --- | --- |
+| A chat that a person wrote in, or an agent that a [person tagged on a task](/docs/agents/tag-an-agent#on-a-task) | 1000 |
+| An agent's run to [answer a task's question first](/docs/agents/tag-an-agent#let-an-agent-answer-first) | 500 |
+| A station's run | Its depth, at most 499 |
+| A run nobody waits for, such as an agent's routine | 0 |
+
+A person waiting for a reply doesn't have to wait for the task queue to clear. A
+task's question goes next because the task can't continue without an answer. An
+agent that wakes up by itself lets the line's work go first.
+
+A run that already works is never interrupted. A run also keeps the priority it was
+queued with.
 
 ## Replays go last
 
-A [replay](/docs/improvement/why-changes-are-replayed-on-past-tasks) tests a change against past tasks. Replay runs and [search](/docs/improvement/why-a-search-holds-tasks-out) agent runs have priority `-1`, below task and chat runs.
+A [replay](/docs/improvement/why-changes-are-replayed-on-past-tasks) tests a change against past tasks. Replay runs and [search](/docs/improvement/why-a-search-holds-tasks-out) agent runs have priority `-1`, below all other runs.
 
 The concurrency limit depends on how the replay started.
 
@@ -89,7 +103,7 @@ boundary](/docs/security/the-sandbox-is-the-security-boundary) explains why
 those wait for a host, or for a pool that names an egress.
 
 Taken together, placement and harness decide which runs a host could claim,
-capacity decides whether it takes one now, and depth and age decide which. The
+capacity decides whether it takes one now, and priority and age decide which. The
 limits involved are listed in [Limits and
 timeouts](/docs/reference/limits-and-timeouts), and pools and hosts in
 [`spotlight_runner_pool`](/docs/reference/terraform/runner-pool) and

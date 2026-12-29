@@ -58,7 +58,8 @@ chat message. A run finds it in its [working copy](#working-copy) at
 ## Backlog
 
 The first station of every line, of kind `backlog`. Nothing runs there, so a
-task waits at the backlog until a person or a reaction moves it. See
+task waits at the backlog until a person or a reaction moves it, or until the
+last task it [waits for](#blocked-task) is completed. See
 [`spotlight_line`](/docs/reference/terraform/line).
 
 ## Base branch
@@ -83,6 +84,13 @@ A hook event that waits while its hooks run, such as `tool.using`. A hook on a
 before event can stop it. An after event, such as `task.moved`, has already
 happened when its hooks run. See [Events](/docs/reference/terraform/hook#events).
 
+## Blocked task
+
+A task that waits in the [backlog](#backlog) for other tasks to be completed.
+When the last of them is, it moves to the first station of its line, where its
+run starts. See
+[Blocked tasks](/docs/reference/app/tasks-runs-and-the-inbox#blocked-tasks).
+
 ## Board
 
 A line's page in the web app. It shows the line's stations and the tasks
@@ -106,7 +114,8 @@ open review comments on the pull request, and how to hand over. See
 ## Calibration
 
 A [seed](#seed) of a search that also measures the replay set's
-[noise](#noise), flaky checks and whether the judge gives the same verdict twice. The first
+[noise](#noise), flaky checks and whether the judge gives the same verdict twice. A
+person can start one on the station's Activity tab with "Calibrate". The first
 search on a set of 5 runs or more calibrates it when the set has no
 calibration over its current runs at the live config's
 [config fingerprint](#config-fingerprint): after the set was created or a
@@ -189,8 +198,8 @@ moved to it is finished. See [`spotlight_line`](/docs/reference/terraform/line).
 ## Config change outcome
 
 How a station's runs went after a change to its config, against the runs
-before it. It collects until 10 runs on the new config have
-[people's verdict](#peoples-verdict), and then closes with one
+before it. It collects until 10 runs on the new config have a
+[station success](#station-success) verdict, and then closes with one
 [verdict](#verdict) for each measure. When a newer config change takes effect
 first, it is superseded: it keeps its numbers and has no verdict. See
 [Why every config change gets an outcome verdict](/docs/improvement/why-a-config-change-gets-an-outcome-verdict).
@@ -239,9 +248,10 @@ until then. Each conversation is one inbox item. See
 ## Correction
 
 One thing a team member did to fix an agent's work on a task, after an agent
-run: a message on the task, a send-back, a hold as wrong, a review comment, a
-push over the agent's commits, or a revert. Text from people outside the team
-is never a correction. See
+run: a message on the task, a send-back, a hold for a correction, a review
+comment, a push over the agent's commits, or a revert. A finding of the line's
+own review station is one too, and counts half. Text from people outside the
+team is never a correction. See
 [How maintenance works](/docs/maintenance/how-maintenance-works).
 
 ## Credential source
@@ -254,7 +264,7 @@ runner trust through an OIDC token. See
 ## Deciding action
 
 What a person did with a task that decides a run: Started, Parked, Accepted,
-Sent back or Held as wrong. A run keeps the first of these, and the first answer
+Sent back or On hold for correction. A run keeps the first of these, and the first answer
 apart from it. See
 [Station outcomes](/docs/reference/app/tasks-runs-and-the-inbox#station-outcomes).
 
@@ -438,14 +448,15 @@ each hunk of a run's diff to exactly one [layer](#layer). See
 ## Inbox
 
 A person's list of conversations on the tasks assigned to them, on the tasks
-with no assignee on their teams, and on the tasks they [follow](#follower),
-across every team in a workspace. See
+with no assignee, or one who can't act, on their teams, and on the tasks they [follow](#follower),
+with their [chats](#chat) that wait for them and the [notices](#notice) of
+their teams, across every team in a workspace. See
 [The inbox](/docs/reference/app/tasks-runs-and-the-inbox#the-inbox).
 
 ## Inbox request
 
 An inbox item on a task that is not the task's conversation: proposed
-memories or a station alert. Nothing waits on it. See
+memories, proposed tasks or a station alert. Nothing waits on it. See
 [The inbox](/docs/reference/app/tasks-runs-and-the-inbox#the-inbox).
 
 ## Incidental
@@ -478,7 +489,8 @@ short-lived one for each exchange. Spotlight shows the token value only once, wh
 
 A model that scores each [replay](#replay) run of a work station. It asks
 whether the replay's change does what the [reference change](#reference-change)
-did, and checks the station's [claims](#judge-claim), when it has a `judge`
+did, or, where the accepted run changed no file, whether the replay hands the
+task to the same place, and checks the station's [claims](#judge-claim), when it has a `judge`
 block, citing the steps and changes behind each reason. Live task runs are
 never judged. See [Judging](/docs/reference/app/replays#judging) and
 [Judge fields](/docs/reference/terraform/line#judge-fields).
@@ -561,7 +573,7 @@ workspace. It is not a [workspace token](#workspace-token). See
 ## Maintenance task
 
 A task that Spotlight files on a line to remove the cause of a
-[pattern](#pattern) of `codebase` corrections, with the corrections as its
+[pattern](#pattern), with the corrections, or what the runs show, as its
 evidence. Its origin is `spotlight:maintenance`. See
 [Fix recurring mistakes](/docs/maintenance/fix-the-mistakes-people-keep-correcting).
 
@@ -646,8 +658,8 @@ rests on fewer than 5 tasks scored on both sides, reads "Within noise". See
 
 ## Note
 
-An entry on a task's trail, of kind `asked`, `passed`, `answered` or `message`,
-with a [voice](#voice) and a form. A note's words never
+An entry on a task's trail, of kind `asked`, `passed`, `answered`, `message` or
+`reopened`, with a [voice](#voice) and a form. A note's words never
 change. See [Notes](/docs/reference/app/tasks-runs-and-the-inbox#notes).
 
 ## Notebook
@@ -657,9 +669,9 @@ The notes a named agent keeps for itself, which its team can read. See
 
 ## Notice
 
-An inbox entry that tells one person about their team's work, outside any
-task, such as a [search](#search) they started that stalled. Nothing waits on
-it; its person resolves it. See [Notices](/docs/reference/app/tasks-runs-and-the-inbox#notices).
+An inbox entry that tells a team, or one person, about the team's work, outside
+any task, such as a [search](#search) that stalled. Nothing waits on it; a
+person who read it resolves it. See [Notices](/docs/reference/app/tasks-runs-and-the-inbox#notices).
 
 ## Occurrence
 
@@ -681,9 +693,12 @@ that waits for a person, see [Suspend](#suspend). See
 
 ## Pattern
 
-A group of [corrections](#correction) on a line for the same mistake, with a
-summary and a type: `codebase`, `station` or `process`. A pattern waits for the
-team once it has 3 corrections on 2 tasks within 14 days. See
+Something that keeps going wrong on a line, with a summary and a type:
+`codebase`, `station`, `process` or `memory`. A pattern of corrections groups
+[corrections](#correction) for the same mistake, and waits for the team once it
+has 3 corrections on 2 tasks within 14 days. A usage pattern is found in the
+runs themselves, such as a tool call that keeps failing or a skill that no run
+uses. See
 [Patterns](/docs/reference/app/insights#patterns).
 
 ## People's verdict
@@ -729,8 +744,10 @@ egress also takes runs whose secrets egress injects. See
 
 ## Proposal
 
-A task the agent proposes in a chat, naming a line and a station. It is open
-until the person accepts it, which creates the task, or dismisses it. See
+A task the agent proposes in a chat or in a task's run, naming a line and a
+station. It is open until a person accepts it, which creates the task, or
+dismisses it, or until a newer proposal replaces it. A dismissed or replaced
+proposal can be restored. See
 [Proposals](/docs/reference/app/tasks-runs-and-the-inbox#proposals).
 
 ## Purge
@@ -813,7 +830,8 @@ A run of some of a work station's past task runs again, under a
 started, each up to 5 times. Spotlight starts replays for its
 [searches](#search), for [replay checks](#replay-check), and to replay the
 live config with the answer. A replay changes nothing outside Spotlight, and
-each of its runs is scored. Replays and their runs do not show in the app. See
+each of its runs is scored. The station's Activity tab shows the searches,
+calibrations and replay checks that run now, not each replay run. See
 [Replays](/docs/reference/app/replays).
 
 ## Replay check
@@ -830,8 +848,9 @@ that Spotlight keeps for the station and replays together. Each work station
 has one set. Spotlight creates it when the station's first run ends and
 refreshes it from the station's newer runs. A refresh takes out runs older
 than 90 days, and tasks that a search's [reflection](#reflection) blamed on
-the task itself. While a run is in a set, Spotlight retains the working copy it
-started from. See
+the task itself. A person can drop a run from the set for good on the station's
+Activity tab, under "Replay set". While a run is in a set, Spotlight retains the
+working copy it started from. See
 [The replay set Spotlight keeps](/docs/improvement/how-spotlight-improves-a-station#the-replay-set-spotlight-keeps)
 and [How Spotlight keeps the set](/docs/reference/app/replays#how-spotlight-keeps-the-set).
 
@@ -955,7 +974,7 @@ success for less. A search that finds nothing better twice in a row stalls,
 and may run a [reflection](#reflection). Spotlight starts each search as the
 line's [search policy](#search-policy) says, or when a chat that improves the
 station asks it to test a change, and stops a running search when the policy
-is turned off. When a candidate did better than the live config on
+is turned off. A person can stop one on the station's Activity tab. When a candidate did better than the live config on
 the [held-out tasks](#held-out-task), Spotlight opens a
 [config pull request](#config-pull-request) with it, and a person merges it. See
 [Searches](/docs/reference/app/searches).
@@ -1005,7 +1024,8 @@ config cannot be replayed.
 The [human action](#human-action) of a person who sends a message to a run
 while the task has no current run. That run is the one that is sent back. A
 message that answers an open question is Answered, not Sent back; a message
-answers only a question that asks for no approval. See
+answers only a question that asks for no approval. Moving a finished task back
+to a station with a reason sends it back too. See
 [Station outcomes](/docs/reference/app/tasks-runs-and-the-inbox#station-outcomes).
 
 ## Shared egress
@@ -1069,6 +1089,14 @@ A step on a line, of kind `backlog`, `work` or `completed`. A work station
 may name a harness to work its tasks, and names its prompt, tools and skills,
 and the stations it passes to. See [`spotlight_line`](/docs/reference/terraform/line).
 
+## Station success
+
+The share of a station's runs whose work succeeded there, of the runs with a
+verdict. A run succeeded when it was accepted, or moved on and did not come
+back. Its work came back when a correction faults it, or the task returned to
+the station. See
+[Station success](/docs/reference/app/tasks-runs-and-the-inbox#station-success).
+
 ## Steer
 
 To send a message to a run while it works. The agent gets it within a few
@@ -1092,7 +1120,7 @@ sandbox restores the working copy. See
 
 The counts of one group of runs, such as the runs on one config: the runs that
 ran, failed and stopped runs, checks passed and failed, accepted and sent-back
-runs, runs passed on, the tasks with a merged pull request, the runs that ended
+runs, runs passed on, [station success](#station-success), the tasks with a merged pull request, the runs that ended
 without running, the cost, and the median and p90 time of the runs. See
 [Station outcomes](/docs/reference/app/tasks-runs-and-the-inbox#station-outcomes).
 
@@ -1100,7 +1128,7 @@ without running, the cost, and the median and p90 time of the runs. See
 
 A unit of work. A task is at one station of one line at a time, and
 carries a title, a description, attachments, a trail of notes, marks and an
-assignee. See [Tasks](/docs/reference/app/tasks-runs-and-the-inbox#tasks).
+assignee. It can [wait for other tasks](#blocked-task). See [Tasks](/docs/reference/app/tasks-runs-and-the-inbox#tasks).
 
 ## Team
 
@@ -1158,7 +1186,8 @@ difference. A measure that Spotlight cannot compare has no verdict. For a run's 
 ## Voice
 
 The author kind of a [note](#note): `station` for a station's run or for
-Spotlight itself, `person` for a person, or `world` for an outside service. See
+Spotlight itself, `person` for a person, `agent` for a named agent, or `world`
+for an outside service. See
 [Notes](/docs/reference/app/tasks-runs-and-the-inbox#notes).
 
 ## Wake-up

@@ -2,101 +2,315 @@
 type: reference
 icon: BookText
 title: Maintenance API
-description: Endpoints for listing, filing, and dismissing patterns of repeated corrections.
+description: Endpoints for reading, filing, dismissing, and unlinking patterns from corrections and runs.
 ---
 
-These endpoints provide the same operations as the [Patterns tab](/docs/reference/app/insights#patterns). You can read [patterns](/docs/reference/glossary#pattern) across a team’s lines, file them, or dismiss them. Responses use JSON. Errors use [`application/problem+json`](/docs/reference/api/resource-api#errors). See [How maintenance works](/docs/maintenance/how-maintenance-works).
+These endpoints provide the same operations as the [Patterns tab](/docs/reference/app/insights#patterns). You can read [patterns](/docs/reference/glossary#pattern) across a team’s lines, file them, dismiss them, or unlink them. Responses use JSON. Errors use [`application/problem+json`](/docs/reference/api/resource-api#errors). See [How maintenance works](/docs/maintenance/how-maintenance-works).
+
+The paths are under `/api/teams/{teamId}`.
 
 | Method and path | Returns |
 | --- | --- |
-| `GET /api/teams/{teamId}/lines/{lineId}/maintenance/patterns` | The line's maintenance settings, measures and patterns. See [Line](#line). |
-| `GET /api/teams/{teamId}/maintenance/patterns/{patternId}` | A pattern and the corrections behind it. See [Pattern](#pattern). |
-| `POST /api/teams/{teamId}/maintenance/patterns/{patternId}/file` | `200`, with the pattern: files it. See [File and dismiss](#file-and-dismiss). |
-| `POST /api/teams/{teamId}/maintenance/patterns/{patternId}/dismiss` | `200`, with the pattern: dismisses it. See [File and dismiss](#file-and-dismiss). |
-| `GET /api/teams/{teamId}/tasks/{taskId}/maintenance` | `{ fixes }`: the pattern a maintenance task was filed to fix, with its corrections, or `null`. |
+| `GET /lines/{lineId}/maintenance/patterns` | The line's maintenance settings, measures and patterns. See [Line](#line). |
+| `POST /lines/{lineId}/maintenance/usage-sweep` | `202`: looks for usage patterns on the line now. See [Sweep a line](#sweep-a-line). |
+| `GET /maintenance/patterns?search=<words>` | At most 10 patterns of the team whose summary holds each word, in any case, the latest seen first: `id`, `lineId`, `summary` and `state`. `search` is required, with at most 200 characters. |
+| `GET /maintenance/patterns/{patternId}` | A pattern and the evidence behind it. See [Pattern detail](#pattern-detail). |
+| `GET /maintenance/patterns/{patternId}/task-draft` | The maintenance task that filing the pattern would open. See [Task draft](#task-draft). |
+| `POST /maintenance/patterns/{patternId}/file` | `200`, with the pattern detail: files it. See [File, dismiss and unlink](#file-dismiss-and-unlink). |
+| `POST /maintenance/patterns/{patternId}/dismiss` | `200`, with the pattern detail: dismisses it. |
+| `POST /maintenance/patterns/{patternId}/unlink` | `200`, with the pattern detail: unlinks it from the patterns it is filed together with. |
+| `GET /maintenance/grouping-spend` | What grouping corrections cost the team this month. See [Grouping spend](#grouping-spend). |
+| `GET /maintenance/lessons` | What the team's station searches taught. See [Lessons](#lessons). |
+| `GET /tasks/{taskId}/maintenance` | `{ fixes }`: the detail of the pattern a maintenance task was filed to fix, or `null`. |
+| `GET /tasks/{taskId}/corrections` | The task's corrections. See [A task's corrections](#a-tasks-corrections). |
+| `PUT /corrections/{correctionId}/retraction` | The correction, retracted. |
+| `DELETE /corrections/{correctionId}/retraction` | The correction, counted again. |
 
-Authenticate with a signed-in user’s session. These endpoints don’t accept workspace tokens. Callers outside the team’s workspace receive `404`.
+Authenticate with a signed-in user’s session. These endpoints don’t accept workspace tokens. Callers outside the team’s workspace receive `404`. Only team members and workspace admins can file, dismiss, unlink, retract, restore, or sweep. Others receive `403`.
 
 ## Line
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `lineId` | string | |
-| `enabled` | boolean | Whether patterns surface on the line: `maintenance.enabled`. Without the block, `true` only for a line with exactly one work station. |
+| `enabled` | boolean | Whether patterns surface on the line: `maintenance.enabled`. Without the block, `true` for a line with a work station. |
 | `automatic` | boolean | Whether `codebase` patterns are filed without asking: `maintenance.file` is `automatic`. |
+| `searches` | boolean | Whether `station` patterns go to a station search without asking: `automatic` is `true` and `maintenance.search` is `automatic`. |
 | `maxOpen` | number | `maintenance.max_open`. |
 | `open` | number | Maintenance tasks open now. |
-| `station` | string or `null` | The station maintenance tasks are filed at. |
-| `needsStation` | boolean | Whether maintenance is off because the line has more than one work station and no `maintenance` block names one. |
-| `spend` | object | `{ month, spentUsd, capUsd, unpriced, estimated }`: what grouping corrections spent this calendar month, in UTC, against the cap of 5 USD. `unpriced` counts the sessions that reported no price in dollars, and `estimated` the sessions that never reported their cost. Each of them is charged 0.25 USD. |
-| `correctionRate` | object | `{ before, after, verdict }`: corrections per run on the line's stations in the last 30 days, and in the 30 days before. `verdict` is `better`, `worse`, `unchanged`, or `insufficient` while either side has fewer than 5 runs. |
-| `measures` | object | `{ filed, dismissed, merged, closed, caught, checked }`: patterns people filed and dismissed, maintenance tasks whose pull request merged and that closed or completed without a merge, and corrections a history check caught, of those it could check. |
+| `searchMaxOpen` | number | `maintenance.search_max_open`: how many station searches the line asks for by itself at once, apart from its maintenance tasks. |
+| `station` | string or `null` | The name of the station maintenance tasks are filed at. |
+| `needsStation` | boolean | Whether code fixes wait for a station, because the line has more than one work station and `maintenance.station` names none. `station` patterns still go to searches. |
+| `stationWarning` | string or `null` | What to know about the maintenance station, as when it cannot open a pull request itself. |
+| `stationDelivers` | string or `null` | How a task at the maintenance station reaches a pull request: `itself`, `passing-on` when a station it passes the task to opens it, or `never`. `null` without a maintenance station. |
+| `correctionRate` | object | `{ before, after }`: corrections per run on the line's stations in the 30 days before the last 30, and in the last 30. Each is `null` without runs. |
+| `withoutRun` | number | Corrections on the line in the last 30 days that belong to no run. |
+| `measures` | object | `{ filed, dismissed, merged, closed, caught, checked }`: how often patterns were filed and dismissed, maintenance tasks whose pull request merged and that closed or completed without a merge, and corrections a history check caught, of those it could check. |
 | `patterns[]` | object | The line's patterns, ranked. See [Pattern](#pattern). |
 
 ## Pattern
 
+A pattern comes from `corrections` or from `usage`, what a detector found in
+the runs. Both have these fields:
+
 | Field | Type | Description |
 | --- | --- | --- |
 | `id`, `lineId` | string | |
+| `source` | string | `corrections` or `usage`. |
 | `key` | string | A short key for the mistake. |
 | `summary` | string | What was wrong, in one line. |
-| `type` | string | `codebase`, `station` or `process`. |
+| `type` | string | `codebase`, `station`, `process` or `memory`. |
 | `state` | string | `watching`, `surfaced`, `filed`, `fixing`, `resolved` or `dismissed`. |
-| `rank` | number | Its corrections times its tasks within the last 14 days. |
-| `corrections`, `tasks` | number | All its corrections, and the tasks they are on. |
-| `recentCorrections`, `recentTasks` | number | The same within the last 14 days. |
-| `lastCorrectedAt` | string | When its newest correction was made. |
-| `surfacedAt`, `fixingSince`, `dismissedUntil` | string or `null` | When it last surfaced, when its fix merged, and until when it stays dismissed. |
-| `route` | object or `null` | `{ kind, taskId, proposalId, revisionId, retirementId, pullRequest }`: where filing sent it. `kind` is `task`, `search`, `memory`, `team` or `memory-change`. `proposalId` is the memory proposal a `memory` route waits in. `revisionId` and `retirementId` name the memory change a `memory-change` route waits on. `pullRequest` is `{ url, state }` of that change once it opens one, and `null` for every other route. |
-| `waitingReason` | string or `null` | One sentence on why a surfaced pattern with a `null` `route` waits for the team, for example `The line does not file tasks by itself, so it waits for you to file one.` `null` when Spotlight will route it by itself, when it is not surfaced or already routed, or when a link, filing block, search or hand-back explains the wait. |
-| `historyCheck` | object or `null` | `{ command, at, caught, missed, tooWide, notCheckable }`: the newest result of [`spotlight maintenance check`](/docs/reference/cli/agent-commands#spotlight-maintenance-check). |
-| `fix` | object or `null` | `{ before, after, verdict }`: corrections per run like `correctionRate`, 30 days before and after its fix merged. |
+| `rank` | number | How far the pattern is past what surfaces it; 1 when it just surfaces. For corrections, those of the last 14 days over 3, times their tasks over 2, with an agent's correction counting half. For usage, the measure over its threshold. |
+| `seen`, `tasks` | number | All its corrections, or the runs that show it, and the tasks they are on. |
+| `recentSeen`, `recentTasks` | number | The corrections of the last 14 days, or the runs of the usage finding, and their tasks. |
+| `lastSeenAt` | string | When its newest correction was made, or its newest run was. |
+| `surfacedAt`, `fixingSince` | string or `null` | When it last surfaced, and when its fix merged. |
+| `dismissedUntil`, `dismissedReason` | string or `null` | Until when it stays dismissed, and why, when the person said. |
+| `stationIds[]` | string | The stations it is about, the one with the most corrections first. |
+| `filesTo` | string | Where filing sends it: `task`, `search`, `memory`, `memory-change` or `team`. A linked pattern goes where its link goes. |
+| `route` | object or `null` | `{ kind, taskId, proposalId, revisionId, retirementId, pullRequest }`: where its fix went. `kind` takes the values of `filesTo`. `proposalId` is the memory proposal a `memory` route waits in. `revisionId` and `retirementId` name the memory change a `memory-change` route waits on. `pullRequest` is `{ url, state }` of that change once it opens one, with the state `open`, `merged` or `closed`, and `null` for every other route. |
+| `waitingReason` | string or `null` | One sentence on why a surfaced pattern with a `null` `route` waits for the team. See [Why a pattern waits](#why-a-pattern-waits). |
+| `link` | object or `null` | `{ patternId, reason, at }`: the pattern it is filed with, because their evidence overlaps. |
+| `linked[]` | object | The other patterns filed together with it: `id`, `summary`, `state`, `reason`, and `lead`, `true` for the one the others are filed under. |
+| `linkRoute` | string or `null` | Where its link goes and why, as in `One task, since each cause is in the code`. |
+| `merges[]` | object | The patterns of corrections folded into it as the same mistake, the latest last: `summary`, `reason` and `at`. |
 
-The pattern endpoint and a task's `fixes` give
-`{ pattern, corrections, filingBlock }`. `filingBlock` is `null` when the
-pattern can be filed now, else why it cannot:
+These say how far its fix is. Each is `null` where it does not apply, and
+`fixProofs` is empty:
+
+| Field | Description |
+| --- | --- |
+| `searchEnd` | `{ at, reason, waitsFor, handOver }`: when and why its last station search ended without a config change. `waitsFor` is `team`, `canary`, `retry` when Spotlight searches again after a day, `apply` when the merged change was not seen on the station in time, or `applied` once it was. `handOver` is `{ searchId, candidate, evidence, changes }`, the best candidate the search left to a person. |
+| `searchRefusal` | `{ at, reason }`: the station refused the search Spotlight asked for by itself. Spotlight asks again later. |
+| `searchBlock` | `{ at, reason }`: the search's config pull request waits for the station's file in the repository. Spotlight tries again. |
+| `searchPullRequest` | `{ pullRequest, number }`: the search's config pull request, while it waits to be merged. |
+| `verdictWait` | `{ pullRequest, mergedAt, verdictBy, says }`: the verdict on the merged config change is due, at the latest at `verdictBy`. |
+| `changeVerdict` | `{ pullRequest, mergedAt, endedAt, outcome, confidence, counts, before, after, afterDays, says }`: what that verdict found. `outcome` is `helped`, `no-effect`, `worse`, `inconclusive`, `not-exercised`, `unmeasured`, `harm` or `no-harm`. `confidence` is `low` or `medium`. `counts` is what it read: `pattern`, `station-outcome` or `station-corrections`. `before` and `after` are `{ count, runs }` or `null`. |
+| `outsideChange` | `{ pullRequest, number, searchId, liveSince, says }`: a config change from outside its own searches, which its search waits on or which fixed it. |
+| `configFix` | `{ mergedAt, files, unappliedAt, unappliedParts }`: a merged fix that changed files of the station config. `unappliedAt` is when Spotlight found that the runs still used the config from before it. Each unapplied part has `kind`, `skill`, `prompt` or `settings`, and the `key` of a skill. |
+| `fixRevert` | `{ at, pullRequest, number, reason, fix, fixNumber }`: a person reverted its merged fix, so it waits for the team. |
+| `handBack` | `{ at, taskId, reason }`: the agent handed its maintenance task back with no change, since the cause is not in the code. |
+| `fixProofs[]` | Spotlight's verdict on the head of each open pull request of the fix: `pullRequest`, `head`, `kind`, `conclusion`, `title`, `summary` and `at`. See [Fix proofs](#fix-proofs). |
+
+A pattern from `corrections` also has:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `threshold` | object | `{ seen, tasks, withinDays }`: what surfaces it, 3 corrections on 2 tasks within 14 days. |
+| `historyCheck` | object or `null` | `{ command, at, caught, missed, tooWide, notCheckable }`: the newest result of [`spotlight maintenance check`](/docs/reference/cli/agent-commands#spotlight-maintenance-check). |
+| `fix` | object or `null` | `{ before, after }`: its corrections per run at its stations in the 30 days before the fix, and since. |
+| `addressed` | object or `null` | `{ corrections, pullRequest, tasksSince }`: all its corrections are on one task, whose pull request merged after them, and `tasksSince` other tasks merged since without the mistake. The cause may be gone already. |
+
+A pattern from `usage` also has:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `detector` | string | What found it. See the next table. |
+| `stationId` | string | The station it is about. |
+| `finding` | object | `{ proposal, prose, facts, examples }`: the change it proposes to the team, or `null`; the text a person reads, or `null`; `facts` of `label` and `value`; and example runs, each with `runId`, `taskTitle`, `beganAt`, `note`, `output` and `failedTests`. |
+| `settling` | object or `null` | How far its fix is from settling. With `window` `runs`: `runs`, `needs`, `waitingFor` (`runs-on-new-config`, `runs`, `another-task` or `time`) and `everyRunCountsAt`. With `window` `time`: `runs`, `tasks` and `settlesAt`. `null` when it is not fixing, or settles by a memory review. |
+
+| `detector` | `type` | `filesTo` when not linked |
+| --- | --- | --- |
+| `cost-outlier`, `unused-skill`, `context-pressure`, `needless-ask`, `wasted-order` | `station` | `search` |
+| `checks-after-hand-over`, `failing-tool-call`, `retry-loop`, `slow-setup` | `codebase` | `task` |
+| `hand-off-bounce` | `process` | `team` |
+| `ineffective-memory` | `memory` | `memory-change` |
+| `rediscovery` | `memory` | `memory` |
+
+The type can change when the evidence shows another cause.
+
+### Why a pattern waits
+
+`waitingReason` is the reason the station gave when it refused the search, or
+one of these. It is `null` when Spotlight will route the pattern by itself,
+when it is not surfaced or already routed, or when a link, filing block,
+search end, revert or hand-back explains the wait.
+
+| `waitingReason` | Cause |
+| --- | --- |
+| `The line does not search its stations by itself, so it waits for you to start one.` | It goes to a search, and `searches` is `false` or Spotlight does not search for it by itself. |
+| `Spotlight couldn't start the search; it tries again later.` | It goes to a search that failed to start. |
+| `The line has no maintenance station that takes tasks, so it waits for one.` | It goes to a task, and the line has no maintenance station, or one from which no pull request can open. |
+| `The line does not file tasks by itself, so it waits for you to file one.` | It goes to a task, and `automatic` is `false` or Spotlight does not file it by itself. |
+| `Spotlight proposes no memory change by itself, so it waits for you.` | It goes to a memory or a memory change. |
+
+### Fix proofs
+
+| `kind` | `conclusion` | Meaning |
+| --- | --- | --- |
+| `proved` | `success` | A history check on the head caught a correction and missed none. |
+| `missed` | `failure` | A history check on the head missed a correction. |
+| `too-wide` | `failure` | A history check on the head flags the corrected code too. |
+| `not-checked` | `failure` | No history check ran on the head. |
+| `nothing-checkable` | `neutral` | The history check could check no correction. |
+| `after-config-apply` | `neutral` | A usage pattern whose fix changes the station config. The runs show it once a person applies it. |
+| `after-settling` | `neutral` | A usage pattern. Its detector shows it after the merge. |
+
+## Pattern detail
+
+The pattern endpoint, the endpoints that change a pattern, and a task's
+`fixes` give:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `source` | string | `corrections` or `usage`. |
+| `pattern` | object | The [pattern](#pattern). |
+| `filingBlock` | string or `null` | What stops the caller filing it now, or `null`. |
+| `mayChange` | boolean | Whether the caller may dismiss and unlink it. |
+| `fixLandedAgain` | object or `null` | `{ pullRequest, number, revertedBy, reason, reverted }`: how it was fixed again after a person reverted its fix. |
+| `corrections[]` | object | The corrections behind it. Only with `source` `corrections`. |
 
 | `filingBlock` | Cause |
 | --- | --- |
-| `not-waiting` | The pattern does not wait for the team. |
+| `may-not-file` | The caller is neither a member of the team nor an admin of its workspace. |
+| `not-waiting` | The pattern does not wait for the team, or goes to the `team` and is never filed. |
 | `search-asked` | A station search for the pattern is being asked for. |
-| `no-station` | A `codebase` pattern, and the line has no `maintenance.station`. |
-| `slots-full` | A `codebase` pattern, and the line has `max_open` open maintenance tasks. |
+| `search-refused` | The station refused the search Spotlight asked for, and Spotlight asks again by itself. |
+| `no-station` | It goes to a task, and the line has no maintenance station. |
+| `slots-full` | It goes to a task, and the line has `max_open` open maintenance tasks. |
 
 Each correction:
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `id`, `taskId` | string | |
-| `source` | string | `message`, `sent-back`, `held`, `review-comment`, `push` or `revert`. |
-| `text` | string or `null` | What the person wrote, at most 4,000 characters. |
+| `source` | string | `message`, `sent-back`, `held`, `review-comment`, `push`, `revert` or `agent-review`, a send-back by a reviewing agent. |
+| `text` | string or `null` | What was written, cut after 4,000 characters. |
 | `repository`, `path` | string or `null` | Where the correction is, when known. |
 | `lineStart`, `lineEnd` | number or `null` | The lines of `path` it is about. |
-| `before`, `after` | string or `null` | For a push: the agent's commit the person pushed over, and the person's commit. |
+| `before`, `after` | string or `null` | For a push: the agent's commit the person pushed over, and the person's commit. For a review comment: the commit it was on, and the agent's next push. |
 | `at` | string | When it was made. |
 | `checked` | string or `null` | What the newest history check found for it: `caught`, `missed`, `too-wide` or `not-checkable`. |
 
-## File and dismiss
+## Task draft
 
-Both take no body, and act only on a pattern in the `surfaced` state.
+The draft is for a pattern that goes to a task; for any other, the answer is
+`409`.
 
-| Pattern `type` | Filing |
+| Field | Type | Description |
+| --- | --- | --- |
+| `title`, `description` | string | The title and the brief Spotlight writes, in Markdown, with the evidence. |
+| `stationId` | string or `null` | The line's maintenance station, where the task goes unless a person chooses another. |
+| `stations[]` | object | The line's work stations in order: `id`, `name`, `delivers`, as `stationDelivers`, and `note`, or `null`. |
+| `addressed` | object or `null` | As on the pattern. |
+
+## File, dismiss and unlink
+
+Filing acts on a pattern that is `surfaced`, or on one from corrections that is
+still `watching`. A linked pattern is filed together with its lead, into one
+task or one search.
+
+| `filesTo` | Filing |
 | --- | --- |
-| `codebase` | Files a [maintenance task](/docs/reference/glossary#maintenance-task) at the line's maintenance station. The pattern becomes `filed`. |
-| `station` | Starts a search of the station with the most of its corrections, requested by the caller. The pattern becomes `fixing`. |
-| `process` | Proposes a team memory from its newest correction that cites a person's message. Spotlight writes it into a [memory pull request](/docs/reference/app/tasks-runs-and-the-inbox#proposed-memories). The pattern becomes `fixing`. |
+| `task` | Files a [maintenance task](/docs/reference/glossary#maintenance-task) at the line's maintenance station. The pattern becomes `filed`. |
+| `search` | Starts a search of its station, requested by the caller. The pattern becomes `fixing`. |
+| `memory` | Proposes a team memory, from its newest correction that cites a person's message, or from what the runs show. Spotlight writes it into a [memory pull request](/docs/reference/app/tasks-runs-and-the-inbox#proposed-memories). The pattern becomes `fixing`. |
+| `memory-change` | Proposes forgetting the memory. The pattern becomes `fixing`. |
+| `team` | Never filed. It goes to the team when it surfaces, and is `fixing` from then. |
 
-Dismissing a pattern sets its status to `dismissed` for 90 days. After that, it reappears when it meets the readiness threshold. It can reappear sooner if it reaches twice the required number of corrections.
+For a pattern that goes to a task, the body of `/file` may change the task.
+Each field is optional:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `title` | string | The task's title, at most 200 characters. |
+| `description` | string | The task's description, in Markdown. |
+| `stationId` | string | The work station of the line to file it at. |
+
+Dismissing takes an optional `reason`, a string of at most 500 characters. It
+acts on a pattern that waits for the team, is filed to a maintenance task, or
+went to the `team` and still settles. A filed pattern frees its slot, and its
+task gets a note and stays where it is. The pattern is `dismissed` for 90 days
+and surfaces again after that once it is ready. It surfaces sooner when it gets
+twice the corrections that make it ready, or, for a usage pattern, when its
+measure goes well past its threshold: twice it for most detectors.
+
+Unlinking takes no body. The pattern is filed on its own from then on and
+never linked to those patterns again. A task it was already filed to with them
+keeps it.
 
 | Status | Message | Cause |
 | --- | --- | --- |
-| `404` | `Team <teamId> not found or inaccessible.` | The caller cannot see the team. |
+| `400` | `If provided, title, description and stationId must be strings.` | A field of `/file` is not text. |
+| `400` | `If provided, reason must be a string.` | The `reason` is not text. |
+| `403` | `Only members of the team and workspace admins can <action>.` | The caller is neither. `<action>` is `file its patterns`, `dismiss its patterns`, `unlink its patterns`, `retract or restore its corrections` or `sweep its lines for patterns`. |
+| `404` | `Team <teamId> not found or inaccessible.` | The caller cannot see the team, or the line or task is not the team's. |
 | `404` | `Pattern <patternId> not found on this team.` | No such pattern on the team. |
 | `409` | `The line already has <n> open maintenance tasks. Finish one first, or raise maintenance.max_open.` | Every slot on the line is taken. |
-| `409` | `The pattern cannot be filed: <reason>.` | The pattern cannot be routed, as in `the line has no work station to file it at` or `a memory cites a person’s message, and none of its corrections is one`, or the station search was refused. |
+| `409` | `The pattern cannot be filed: <reason>.` | The pattern cannot be routed, as in `the line has no work station to file it at`, `a maintenance task goes to a work station of its own line`, `<station> can't open pull requests, nor can any station it hands to`, `only tasks can be edited before filing` or `a memory cites a person’s message, and none of its corrections is one`. For a task draft, `only code issues can be filed as tasks`. |
+| `409` | `The station search cannot start: <reason>.` | The station refused the search. |
 | `422` | `A pattern is filed only once it surfaced, and this one is <state>.` | Filing a pattern that does not wait for the team. |
-| `422` | `A pattern is filed only once, and a station search for this one is being asked for.` | Filing a pattern while someone else's filing asks for its station search. |
-| `422` | `A pattern is dismissed only while it waits for the team or its maintenance task, and this one is <state>.` | Dismissing a pattern that waits for neither the team nor its maintenance task. |
+| `422` | `A pattern is filed only once, and a station search for this one is being asked for.` | Filing a pattern while a station search is being asked for. |
+| `422` | `A pattern is searched again by Spotlight, as the station refused its last search.` | Filing a pattern whose `searchRefusal` is set. |
+| `422` | `A pattern is about how the team works, so it settles from when it surfaces and is never filed.` | Filing a pattern that goes to the `team`. |
+| `422` | `A maintenance task needs a title that is not blank.` or `A maintenance task needs a description that is not blank.` | The field is blank. |
+| `422` | `A pattern is dismissed only while it waits for the team or its maintenance task, and this one is <state>.` | Dismissing a pattern that waits for neither. |
+| `422` | `A pattern is dismissed while fixing only when it settles from when it surfaced.` | Dismissing a `fixing` pattern that did not go to the `team`. |
+| `422` | `A pattern keeps a dismissal reason of at most 500 characters.` | The `reason` is too long. |
+| `422` | `A pattern is unlinked only while it is linked to another pattern.` | Unlinking a pattern that is not linked. |
+
+## A task's corrections
+
+`GET /tasks/{taskId}/corrections` lists the corrections that count against the
+task's runs, and those retracted. A retracted correction no longer counts
+against its run, its pattern or the readings. Restoring one counts it again,
+and Spotlight groups it afresh. Both take no body and give the correction:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id`, `source`, `text`, `at` | | As on a pattern's correction. |
+| `retracted` | boolean | Whether it is retracted now. |
+| `retraction` | object or `null` | `{ by, at }`: who last retracted it, and when, kept after it is restored. `by` is `null` when a person dismissed its review on GitHub. |
+| `causeUnknown` | boolean | GitHub never said whether the base branch moved under its run. It still counts. |
+| `mayChange` | boolean | Whether the caller may retract or restore it. |
+
+| Status | Message | Cause |
+| --- | --- | --- |
+| `404` | `Correction <correctionId> not found on this team.` | No such correction on the team. |
+| `409` | `The correction has changed. Reload and try again.` | It changed meanwhile. |
+
+## Sweep a line
+
+Spotlight looks for usage patterns on each line every 6 hours. It looks for
+those it finds in the calls of single runs, such as failing tool calls and
+retry loops, about 2 minutes after it has read a run. A sweep takes no body and
+answers `{ lineId, sweepDueAt }`. It runs within seconds, and the next one
+comes 6 hours later.
+
+## Grouping spend
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `month` | string | This calendar month, in UTC. |
+| `spentUsd`, `capUsd` | number | What was spent, against the cap: 5 USD for each of the team's lines, and at least 5 USD. |
+| `lines` | number | The team's lines, which share the cap. |
+| `heldTasks` | number | Tasks whose corrections wait for next month, because the cap is spent. |
+| `heldUntil` | string or `null` | The start of next month, when they are grouped. `null` when none waits. |
+| `unpriced` | number | Sessions that reported no price in dollars. Each is charged 0.25 USD. |
+| `estimated` | number | Sessions that never reported their cost. Each is charged 0.25 USD. |
+
+## Lessons
+
+Every lesson of the team, superseded ones too, the newest evidence first.
+`lineId` and `stationId` narrow the list.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id`, `lineId` | string | |
+| `stationId`, `patternId` | string or `null` | The station it is about, and the pattern whose search taught it. |
+| `scope` | string | Where it applies: `workspace`, `team`, `line` or `station`. |
+| `kind` | string | `procedure` or `domain`. |
+| `failureMode` | string | The kind of mistake it is about. |
+| `component` | string or `null` | What the change touched: `hook`, `script`, `skill`, `prompt`, `memory`, `tools`, `model` or `decisions`. |
+| `cue`, `lesson` | string | When it applies, and what to do or avoid, each in one sentence. |
+| `change` | object or `null` | `{ candidateId, hypothesis, diff }`: the search candidate that made the change. |
+| `evidence[]` | object | `source`, `ref`, `at`, `proposerVisible`, `finding` and `note`. `source` is `seed`, `screen`, `gate`, `pick`, `pull-request`, `merge`, `before-after`, `canary`, `revert` or `recurrence`. `proposerVisible` is `false` for the gate's results, which a search's proposers never see. `finding` takes the values of `verdict`, or `null` for a note. |
+| `verdict` | string | `helped`, `hurt`, `no-effect`, `inconclusive` or `confounded`, from the strongest evidence, the newest among equals. |
+| `confidence` | string | `low`, `medium` or `high`. Only a canary gives `high`. |
+| `supersededBy` | string or `null` | The lesson that replaces it. |
+| `lastEvidenceAt` | string | When its newest evidence came. |
 
 ## From a maintenance task's run
 
@@ -108,7 +322,26 @@ token.
 | Method and path | Returns |
 | --- | --- |
 | `GET /api/runs/{runId}/maintenance/corrections` | `{ patternId, summary, setups, corrections }`: the corrections behind the task's pattern, and each repository's `setup` command, by `owner/name`. |
-| `POST /api/runs/{runId}/maintenance/checks` | Takes `{ command, results }`, each result `{ correctionId, outcome, paths, pathsOmitted }`, with at most 100 paths of at most 1,000 characters each. `pathsOmitted` is how many more paths the check flagged and left out. Answers `{ caught, missed, tooWide, notCheckable }`. |
+| `POST /api/runs/{runId}/maintenance/checks` | `{ caught, missed, tooWide, notCheckable }`: records what a check found on each correction. |
+
+Each correction has `id`, `source`, `text`, `repository`, `path`, `lines`
+(`{ start, end }` or `null`), `before`, `after` and `uncheckable`, why no
+history check can check it, or `null`:
+
+| `uncheckable` | Cause |
+| --- | --- |
+| `message` | A message, a send-back or a hold names no commits. |
+| `revert` | A revert names no fixed commit. |
+| `awaiting-agent-push` | A review comment, and the agent has not pushed since. |
+| `unknown-reviewed-commit` | Spotlight does not know which commit the review comment was on. |
+
+The body of `/checks`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `command` | string | The check's command, at most 2,000 characters. |
+| `results[]` | object | `{ correctionId, outcome, paths, pathsOmitted }`, one for each correction. `outcome` is `caught`, `missed`, `too-wide` or `not-checkable`. `paths` holds at most 100 paths of at most 1,000 characters each, and `pathsOmitted` is how many more the check flagged and left out. |
+| `commits[]` | object | Optional: `{ repository, commit }`, the commit the check ran on in each repository whose clone had nothing uncommitted, at most 20. The check shows on a pull request only while one of these is its head. |
 
 A run whose task fixes no pattern is answered `404`:
 `No run <runId> held by this runner, or it fixes no pattern.` A
