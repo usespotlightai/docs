@@ -2,20 +2,14 @@
 type: reference
 icon: BookText
 title: Insights
-description: The team's Insights page, its period and eight tabs, what each figure counts, how pull requests are recorded, typed and followed to merge, a station's own view, config changes with their impact and outcome verdict, agent configs and replayed candidates compared, which skills, MCP servers and memories runs use, the Patterns tab, and the Traces tab with its filters.
+description: Definitions, calculations, and comparison periods for team metrics in Insights.
 ---
 
-The Insights page sums up how a team's runs, tasks and pull requests went over
-a period, against the period before it. It is "Insights" in the team's
-sidebar, at `/w/<slug>/team/<teamId>/insights`. The same figures are read
-through the [Insights API](/docs/reference/api/insights), and the Candidates
-section of the Stations tab through the
-[Replayed candidates API](/docs/reference/api/replayed-candidates).
+**Insights** compares a team’s runs, tasks, and pull requests over a selected period with the previous period. Open it from the team sidebar or at `/w/<slug>/team/<teamId>/insights`.
 
-Only people on the team, the workspace's owners and admins, and workspace
-tokens with the `read` scope can read Insights, on every tab. Anyone else is
-answered `404`, and the page reads "Only team members can see Insights". See
-[Team outcomes](/docs/reference/roles-and-permissions#team-outcomes).
+For programmatic access, see the [Insights API](/docs/reference/api/insights). The **Candidates** section on the **Stations** tab uses the [Replayed candidates API](/docs/reference/api/replayed-candidates).
+
+Team members, workspace owners and admins, and workspace tokens with the `read` scope can access all tabs. Other callers receive `404`. See [Team outcomes](/docs/reference/roles-and-permissions#team-outcomes).
 
 The tabs, in order:
 
@@ -66,8 +60,8 @@ both a chart and a table has a "Chart" and "Table" switch.
 ## What is counted
 
 A run is counted in a period when it ended in it. Except on the Traces tab, only
-runs that ran are counted: every run except cancelled ones. A run that timed out
-and was cancelled while it waited to run again counts as one that ran. See
+runs that ran are counted: every run except canceled ones. A run that timed out
+and was canceled while it waited to run again counts as one that ran. See
 [Run endings](/docs/reference/app/tasks-runs-and-the-inbox#run-endings).
 
 "Runs" and what came of them count task runs at a station. Spend also counts
@@ -75,7 +69,7 @@ the team's other activity, listed under [Spending breakdown](#spending-breakdown
 
 A run that ended for a reason outside its station does not count for the
 station: one refused before it started, one that failed during setup, one lost to
-an infrastructure problem, or a cancelled one. A card that leaves such runs out
+an infrastructure problem, or a canceled one. A card that leaves such runs out
 says so, as in `Excluded 2 runs that failed during setup.` or `Excluded 3 runs
 that stopped for reasons outside the station (<why>).`
 
@@ -85,7 +79,7 @@ that stopped for reasons outside the station (<why>).`
 | p75, p90, p95 | The nearest-rank 75th, 90th and 95th percentiles. The app words them as "Slowest 25%", "Slowest 10%" and "Slowest 5%". |
 | Human action | The run's [deciding action](/docs/reference/glossary#deciding-action): the first start, park, accept, send back, or hold that ended with the reason **The line got it wrong**, credited to the run; or else the first answer to it. The action names the run, or else it follows the task's last run at that station. It is one of Started, Parked, Accepted, Answered, Sent back and On hold for correction. A deciding action takes the place of Answered, even a later one, and Spotlight keeps the first answer as well. Of deciding actions at the same moment, the first of On hold for correction, Sent back, Accepted, Parked and Started counts. Approving or dismissing an approval is an [action](/docs/reference/glossary#action), but never the human action of a run. |
 | Resolution | What came of a run: Accepted, Sent back by a person, Failed, Moved on or Other. See [Run resolution](/docs/reference/app/tasks-runs-and-the-inbox#run-resolution). |
-| Accepted | A run whose resolution is Accepted: [people's verdict](/docs/reference/app/tasks-runs-and-the-inbox#peoples-verdict) passes it, and its task was neither passed to another station nor started, or a person accepted it. A person accepting a run that failed, ran out, was cancelled or was superseded does not make it Accepted. |
+| Accepted | A run whose resolution is Accepted: [people's verdict](/docs/reference/app/tasks-runs-and-the-inbox#peoples-verdict) passes it, and its task was neither passed to another station nor started, or a person accepted it. A person accepting a run that failed, ran out, was canceled or was superseded does not make it Accepted. |
 | Sent back by a person | A run whose resolution is Sent back by a person. |
 | Failed | A run that ended Failed, or that timed out. |
 | Actions | Counts of a person moving a task, answering, approving, dismissing, sending a run back or putting a task on hold in a hold that ends with the reason **The line got it wrong**. See [Action](/docs/reference/glossary#action). |
@@ -95,11 +89,9 @@ Outcomes are recorded as runs end and as people act. Nothing that happened
 before recording began is counted. A deleted task's runs, pull request and
 actions are removed.
 
-Overview and "Where work waits" count each pull request a task of the team
-opened. They also count each pull request of a task that had one of the
-team's runs that ended in the period, the period before, or the last 30 days
-where that reaches further. A pull request counts when it opened, had its
-first review by a person, or closed in the period or the period before.
+**Overview** and **Where work waits** include pull requests opened by the team’s tasks. They also include pull requests from tasks where one of the team’s runs ended during the selected period, the previous period, or the last 30 days if that extends further back.
+
+To count, the pull request must have opened, received its first human review, or closed during the selected or previous period.
 
 A station that no longer exists shows as "A removed station", a person without
 an account as "A former member", and a task no person opened as "No one".
@@ -201,8 +193,8 @@ exceeds its comparison, then by runs.
 
 Each station's row shows its name, linked to the station, its line,
 `<n> runs`, which opens the Traces tab at the station, and "Improve", which
-opens the Agent page with the station attached to a new chat. A station that no
-longer exists has no "Improve". Expanding a row
+opens a new private chat with the team's oldest agent and the station attached. A
+station that no longer exists has no "Improve". Expanding a row
 lists each worse signal:
 
 | Column | Shows |
@@ -255,6 +247,7 @@ harnesses report tokens.
 | --- | --- | --- |
 | Conversations per task | Times a station asked a person in the period, per task, with `Over <n> tasks`. Its ⓘ gives the number of conversations. It opens the Traces tab at the tasks that asked a person. | bad |
 | Time to answer | The median time from an ask to its answer, with `<n> unanswered`. Its ⓘ gives the slowest 10%. | bad |
+| Answered by agents | Questions from stations that an agent answered before they reached the team, with `<n> passed on, <m> corrected`. "Corrected" also counts agent answers to questions the team already had. | No change shown |
 | Sent-back rate | Runs whose resolution is Sent back by a person, of runs, with `<n> runs`, the runs sent back. It opens the Traces tab at them. Its change is in points. | bad |
 | Dismissed | Approvals a person dismissed in the period, tool approvals and harness permissions alike. It opens the Traces tab at the tasks with a dismissal, when there are at most 200. | bad |
 
@@ -596,7 +589,7 @@ runs per day, failures in red, beside the change in its runs. Then:
 | Accepted | Runs whose resolution is Accepted. It reads `–` for a station where tasks do not end, until someone accepts a run there. |
 | Sent back by a person | Runs with that resolution. |
 | Merged | Tasks among the runs whose pull requests all merged, at any time. |
-| Canceled | Runs cancelled before they ran. |
+| Canceled | Runs canceled before they ran. |
 | Cost | The runs' cost, when all are in one currency. |
 | Median | The median time the runs took. |
 
@@ -746,7 +739,7 @@ more and does as well or better, with either a lower cost or a better value.
 The chart plots each agent config priced in that currency with a value for the
 outcome, cost per run across and the outcome up, as "Best for the cost", for
 those on the frontier, or "Other agent configs". Each frontier agent config is
-labelled with its name. A dot's size
+labeled with its name. A dot's size
 is its runs, with a "Runs" legend of sizes under the chart. Hovering over an
 agent config shows its name, the outcome, "Cost per run" and "Runs", with "Best
 for the cost" for a frontier agent config. With no runs, the card reads
@@ -881,7 +874,7 @@ A searched candidate on its search's frontier is highlighted, as "Best for the
 cost" in the legend; which candidates are on it follows the
 search's [aim](/docs/reference/app/searches#aims). A search's
 `Live configuration replay` diamond is always counted as finished and always
-marked on its search's frontier. Each point is labelled with its name, the
+marked on its search's frontier. Each point is labeled with its name, the
 baseline's as "Live config".
 
 Hovering over a point shows its name, "Source" as "Replayed", "Replay success"
@@ -984,7 +977,7 @@ server are under "Other tools".
 | Tile | Counts |
 | --- | --- |
 | Standing memories | The [memories](/docs/reference/glossary#memory) that stand in the team's memory sets now, whatever the period, with `In the team’s memory sets`. |
-| Briefed | Memories briefed to the runs that ended in the period, cancelled runs included, each counted once, with `Included in the briefs for <n> runs`. |
+| Briefed | Memories briefed to the runs that ended in the period, canceled runs included, each counted once, with `Included in the briefs for <n> runs`. |
 | Read | Memories the runs that ended in the period read from the `.spotlight/memory` folder, each counted once, with `From the memory folder in <n> runs`. |
 | Recalled | Memories the runs that ended in the period read with [`spotlight recall`](/docs/reference/cli/agent-commands#spotlight-recall), each counted once, with `With spotlight recall in <n> runs`. |
 | Delivered | Memories shown to the runs that ended in the period when they used a path the memory is about, each counted once, with `Matched a relevant file path in <n> runs`. See [`spotlight hook post-tool-use`](/docs/reference/cli/agent-commands#spotlight-hook-post-tool-use). |
@@ -1157,7 +1150,7 @@ read through the [Maintenance API](/docs/reference/api/maintenance).
 
 The Traces tab, `?tab=traces`, lists the team's task
 [traces](/docs/reference/glossary#trace): one for each task with a run that
-ended in the period, cancelled runs included, or a run that is queued, in
+ended in the period, canceled runs included, or a run that is queued, in
 progress or stopping. Tasks with an unfinished run come first, then the task
 whose latest run ended or started last. The period's end is now, not the end
 of today. The traces are read through the
@@ -1178,8 +1171,8 @@ counts of a bar on hover. Each trace counts in the bar of its latest run. Each r
 | Cost | What the listed runs cost, or `–` with none priced or prices in more than one currency. |
 
 Hovering over a row shows its checkbox. Ticking rows shows a bar reading
-`<n> selected`, with "Discuss with the agent", which opens the Agent page with
-those traces attached to a new chat, and a button that clears the selection.
+`<n> selected`, with "Discuss with the agent", which opens a new private chat
+with the team's oldest agent and those traces attached, and a button that clears the selection.
 
 "Station" (work stations only, or "Every station") and "Outcome" (or "Every
 outcome"), beside the period picker, or above the list on a narrow page, narrow
@@ -1208,7 +1201,7 @@ further, shown as a pill that can be removed:
 | Dismissed, Dismissed on | Where a person dismissed an approval of the tool, or of a tool of the MCP server; "No server" for a tool of none. |
 
 Every filter narrows the others. The skill, MCP server and dismissal filters
-leave out cancelled runs. An unfinished run is listed only while the filters
+leave out canceled runs. An unfinished run is listed only while the filters
 are "Line", "Station", "Harness", "Task", "Tasks" and "Person". The address
 keeps the filters.
 

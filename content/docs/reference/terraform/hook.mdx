@@ -2,18 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_hook
-description: The fields of a hook, the events it fires on, the requests it sends, and how it briefs a run, signs, denies, calls back and fails.
+description: Events, conditions, and steps for hooks that run on a team’s tasks.
 ---
 
-The `spotlight_hook` resource, and the API's `hook` kind: a team's rule that
-runs steps when an event happens to one of the team's tasks.
+`spotlight_hook` defines which steps run when an event occurs on a team’s task. The API kind is `hook`.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `hook` | `/api/v1/resources/teams/{teamId}/hooks` | `spotlight_hook` | `<team key>/<key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -43,7 +41,7 @@ resource "spotlight_hook" "migrations" {
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `key` | string | required | Lowercase words joined by dashes, at most 64 characters. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `key` | string | required | Up to 64 characters. Use lowercase words separated by hyphens. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `on` | string | required | The event the hook fires on. See [events](#events). |
 | `match.tools` | array of strings | `[]` | Tools, as `<integration>.<tool>`. Only on `tool.using` and `tool.used`. Each must be offered by an integration of the team. |
 | `match.lines` | array of strings | `[]` | Line keys. |
@@ -316,10 +314,9 @@ works, or else in its next run. A note of any other hook stays on the task only.
 A hook on an after event is retried up to 8 attempts in all, from 2 seconds
 apart doubling to 1 hour. A hook on a before event is not retried.
 
-A retry does not call a tool that is not `readOnly` again where the step's earlier call got an answer:
-the step takes that answer. Where the earlier call got no answer, or a `5xx`
-other than `503`, the step fails with `tool-failed` and
-`started before and Spotlight did not learn how it ended, so it was not called again. It may already have taken effect`.
+When `readOnly` is false, a retry reuses the previous call’s response instead of sending the call again. If the earlier call returned no response or a `5xx` other than `503`, the step fails with `tool-failed`. The message explains the risk of a duplicate action.
+
+`started before and Spotlight did not learn how it ended, so it was not called again. It may already have taken effect`
 
 ## Loop guard
 

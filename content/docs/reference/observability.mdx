@@ -2,13 +2,10 @@
 type: reference
 icon: BookText
 title: Observability
-description: The variables that turn on Spotlight's traces and metrics, its health checks and what it logs.
+description: Log output, metrics, traces, and exporter settings for Spotlight operators.
 ---
 
-Spotlight exports no trace and no metric by default, and it opens no
-telemetry connection. It writes its logs as JSON lines to stdout. Nothing
-leaves the install unless the operator sets an exporter. Spotlight never
-sends telemetry to usespotlight.ai.
+By default, Spotlight writes JSON logs to stdout, one entry per line. It opens no telemetry connection and exports no metrics or traces. Telemetry stays within the installation unless an operator configures an exporter. Spotlight never sends telemetry to usespotlight.ai.
 
 Traces and metrics use OpenTelemetry and its standard `OTEL_*` variables, so
 any OTLP backend can receive them: Grafana, SigNoz, Jaeger, Honeycomb, Datadog
@@ -52,7 +49,7 @@ Set these on the host, with the other [host settings](/docs/reference/hosts/host
 | `SPOTLIGHT_HEALTH_ADDR` | none | Where the host answers `GET /healthz` and `GET /readyz`, such as `127.0.0.1:9100`. See [Health checks](#health-checks). Without it, the host listens on nothing. |
 
 The host, the runner and egress write JSON lines to stdout. To collect them, see
-[Collect the logs of a host](/docs/hosts/collect-the-logs-of-a-host). They export no
+[Collect host logs](/docs/hosts/collect-the-logs-of-a-host). They export no
 traces or metrics.
 
 Each claim of the host starts a W3C trace, sampled as the variables above say. The host sends the trace on the
@@ -174,10 +171,7 @@ chat. Ids are in logs and spans only.
 | An event delivery | The subscriber | `spotlight.event_id`, `spotlight.event_kind` and the ids of the event. A link to the span that recorded the event. |
 | A webhook delivery | `Reading a delivery` | `spotlight.delivery_id`, `spotlight.integration` and the ids of the delivery. |
 
-With traces on, each run records the `traceparent` of the request or work that
-queued it, and the span of its claim links to that trace. Each event records the
-`traceparent` of the request or work that raised it. The delivery of the event starts its own trace and links to
-that one.
+With tracing enabled, a run stores the `traceparent` of the request or job that queued it. The claim span links to that trace. An event records the `traceparent` of the request or job that raised it. Delivery starts a separate trace linked to the original.
 
 ## Metrics
 

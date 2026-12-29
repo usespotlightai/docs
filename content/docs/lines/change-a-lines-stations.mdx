@@ -2,17 +2,14 @@
 type: how-to
 icon: SquarePen
 title: Change a line's stations
-description: Edit the station blocks of a line's Terraform resource to change a station, add one or remove one.
+description: Edit the stations on a line and control their order on the board with Terraform.
 ---
 
-A line's stations are the `station` blocks of its `spotlight_line` resource,
-in the order they appear on the board. You need the line in Terraform. If your factory isn't in Terraform yet,
-[make the factory yours](/docs/getting-started/make-the-factory-yours) first.
+Open the line’s `spotlight_line` resource. Each `station` block defines a station, and the order of the blocks determines the order on the board. If you haven’t imported the line yet, [set up Terraform first](/docs/getting-started/make-the-factory-yours).
 
 ## Change a station
 
-Edit the station's block. A station keeps its tasks through any change except a
-change to its `key`.
+Keep the station’s `key` unchanged to retain its tasks. Edit the other settings in the existing block.
 
 ```hcl
 station {
@@ -30,19 +27,16 @@ station {
 }
 ```
 
-- To change what the agent is told, edit the station's prompt file under
-  `prompts/`. The downloaded module reads each prompt with `file()`.
-- To change the agent, set `harness` to `claude-code`, `codex` or `cursor`, and
-  optionally `model` and `effort`. Left out, `model` and `effort` are the
-  harness's own defaults.
-- To change where a task may go next, list station keys in `passes_to`.
+- **Instructions.** Edit the prompt file in `prompts/`. The downloaded module reads it with `file()`.
+- **Agent.** Set `harness` to `claude-code`, `codex`, `cursor`, or `opencode`. Omit `model` or `effort` to use the harness default for that setting.
+- **Handover.** List the allowed destination station keys in `passes_to`.
 
 [Station fields](/docs/reference/terraform/line#station-fields) lists the rest, such as
 `ends`, `diffs`, `check`, `decisions` and `memories`. Tools, skills and profiles have
 guides of their own:
 [Add a tool from an HTTP API](/docs/integrations/add-a-tool-from-an-http-api),
 [Enable skills at a station](/docs/lines/enable-skills-at-a-station) and
-[Limit what agents may do](/docs/agents/limit-what-agents-may-do).
+[Set permissions for agents](/docs/agents/limit-what-agents-may-do).
 
 Run `terraform apply`, then open the station from the board to check the
 result. The Station page's **Config** tab shows its harness, model, prompt
@@ -90,10 +84,7 @@ Run `terraform apply`.
 </Step>
 </Steps>
 
-If tasks are still at the station, Terraform reports that the line "would
-strand tasks" at it and names how many tasks are there. Move them and run
-`terraform apply` again. Changing a station's `key` counts as removing the station and adding
-another, so the same applies.
+Changing a station’s `key` removes the old station and adds a new one. Before renaming or removing a station, move any tasks still there. If Terraform reports that the change "would strand tasks", check the count in the error, move those tasks, and run `terraform apply` again.
 
 ## If Terraform rejects the layout
 

@@ -1,14 +1,11 @@
 ---
 type: how-to
 icon: SquarePen
-title: Collect the logs of a host
-description: Send the JSON logs of a host, its sandboxes and their egress to your log store, labelled by host and runner.
+title: Collect host logs
+description: Collect systemd and Docker logs from a Spotlight host with Grafana Alloy and Loki.
 ---
 
-You need a host installed as a service (see [Install a host](/docs/hosts/run-a-host))
-and a log agent on the same machine that reads the systemd journal and Docker
-logs. Any agent that reads both works. The example uses
-[Grafana Alloy](https://grafana.com/docs/alloy/latest/) and Loki.
+[Install the host as a service](/docs/hosts/run-a-host). On the same machine, run a log agent that reads both the systemd journal and Docker logs. This example uses [Grafana Alloy](https://grafana.com/docs/alloy/latest/) and Loki. You can use any agent that reads both sources.
 
 ## Find the logs
 
@@ -97,9 +94,7 @@ To read the host's log on the machine itself, run `spotlight host logs`. Add
 
 4. Point `loki.write "default"` at your Loki.
 
-The host removes a sandbox and its egress when Spotlight drains the sandbox,
-and Docker removes their logs with them. A short `refresh_interval` finds a container before that
-happens. Lines that a container writes after the agent last read it are lost.
+When Spotlight drains a sandbox, the host removes the sandbox and its egress. Docker deletes their logs at the same time. A short `refresh_interval` helps the log agent discover containers before removal. You’ll still lose any lines written after the agent’s last read.
 
 If the host runs with `DOCKER_HOST` or Podman, use that socket in place of
 `/var/run/docker.sock`.

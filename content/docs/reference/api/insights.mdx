@@ -2,18 +2,16 @@
 type: reference
 icon: BookText
 title: Insights API
-description: The read-only endpoints behind a team's Insights page, its station alerts and the outcome of each config change, their parameters, who may read them, and their errors.
+description: Endpoints for reading team metrics and comparing periods in Insights.
 ---
 
-Every figure on the [Insights page](/docs/reference/app/insights) is read
-through these endpoints, but for the Candidates section of the Stations tab,
-which is read through the
-[Replayed candidates API](/docs/reference/api/replayed-candidates), the
-Patterns tab, which is read through the
-[Maintenance API](/docs/reference/api/maintenance), and the runs on the live
-config on a station's page, which are read through the station's own
-endpoints. All are `GET`, under `/api/teams/{teamId}/insights`,
-and answer JSON.
+The [Insights page](/docs/reference/app/insights) gets most metrics from `GET` endpoints under `/api/teams/{teamId}/insights`. All return JSON.
+
+Three views use other endpoints.
+
+- **Stations** gets **Candidates** from the [Replayed candidates API](/docs/reference/api/replayed-candidates).
+- **Patterns** uses the [Maintenance API](/docs/reference/api/maintenance).
+- The station page uses station endpoints for runs on the live configuration.
 
 ## Endpoints
 
@@ -94,15 +92,14 @@ from now. `/traces` also takes:
 | `page` | Which page, from 1. A value that is not a whole number above 0 is read as 1. A page past the last is empty. |
 | `size` | Pull requests per page. Default: 50. At most 200; a larger number is read as 200. |
 
-With both `taskId` and `taskIds`, only that task's runs are listed, and only if
-it is among `taskIds`.
+When you supply both `taskId` and `taskIds`, the response includes runs for `taskId` only if that ID also appears in `taskIds`. Otherwise, the result is empty.
 
 `/alerts/{alertId}` reads the station's latest 500 runs.
 
 ## `/traces`
 
 `GET /api/teams/{teamId}/insights/traces` lists a trace for each task with a
-run that matches the filters: one that ended in the range, cancelled runs
+run that matches the filters: one that ended in the range, canceled runs
 included, or one that is queued, in progress or stopping. Only the filters
 `lineId`, `stationId`, `harness`, `taskId`, `taskIds` and `personId` can match
 an unfinished run. It reads the newest 5,000 runs that match. Times are in
@@ -287,7 +284,7 @@ is answered `404`. See
 | Status | Cause |
 | --- | --- |
 | `401` | No session or token, or an unknown, expired or revoked token. |
-| `404` | There is no such team, the team is not in the caller's workspace, the caller is a token without the `read` scope, or the caller is a person neither on the team nor an owner or admin of the workspace: `Team <teamId> not found.` For `/alerts/{alertId}`, also an alert of another team or none: `Alert <alertId> not found.` |
+| `404` | There is no such team, the team is not in the caller's workspace, the caller is a token without the `read` scope, or the caller is a person neither on the team nor a workspace owner or admin: `Team <teamId> not found.` For `/alerts/{alertId}`, also an alert of another team or none: `Alert <alertId> not found.` |
 | `422` | On every endpoint but `/alerts/{alertId}` and `/traces`, `period` is not `7d`, `30d` or `90d`, or is sent twice: `Period must be 7d, 30d or 90d.` On `/traces`, `range` is not one it takes, or is sent twice: `Range must be one of 30m, 1h, 6h, 1d, 3d, 7d, 14d, 30d, 90d.` See below for the filters. |
 
 On `/traces`, where `<filter>` names the parameter as `line`, `station`,

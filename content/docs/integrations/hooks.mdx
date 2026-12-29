@@ -2,13 +2,10 @@
 type: concept
 icon: Lightbulb
 title: Hooks and reactions
-description: Why Spotlight has hooks beside a line's reactions, why only a hook before an event can stop it, why calls into a private network go out through a host's egress, and how hooks are kept from looping.
+description: How hooks connect work in Spotlight to actions in other systems.
 ---
 
-A line already has a way to receive events from the outside world. Its reactions are rules
-of the form "when this happening arrives, move the task there": a failed check
-sends a task back to implementation, a merged pull request moves it to
-completed. Reactions let events in other systems move work in Spotlight.
+A failed check can send a task back to implementation. A merged pull request can move it to Completed. A line’s **reactions** define how these outside events, called happenings, move a task through Spotlight.
 
 Hooks carry information the other way. A hook is a team resource that fires on
 something Spotlight itself is doing, such as an agent about to use a tool, a run
@@ -120,11 +117,10 @@ what an agent did, it lets a pull request through, it writes a note on a task.
 The signature is how it tells a request from Spotlight apart from anything else
 that can reach the same address.
 
-A team picks one of two forms. With a shared secret, each request carries an
-HMAC signature in the Standard Webhooks format. With OIDC, each request carries
-a short-lived token signed by Spotlight, naming the workspace, team and hook,
-with a digest of the body; the endpoint checks it against Spotlight's published
-keys and needs no secret of its own.
+Your team chooses how the endpoint verifies requests.
+
+- **Shared secret.** Each request includes an HMAC signature in Standard Webhooks format.
+- **OIDC.** Spotlight signs a short-lived token that identifies the workspace, team, and hook and includes a digest of the request body. The endpoint verifies it with Spotlight’s published keys, so it doesn’t need a shared secret.
 
 Either way, the request is signed inside Spotlight before any host sees it. A
 host that carries a `network` call into the team's network has no signing

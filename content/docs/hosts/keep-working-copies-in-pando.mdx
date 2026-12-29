@@ -2,13 +2,12 @@
 type: how-to
 icon: SquarePen
 title: Keep working copies in Pando
-description: Give each sandbox a Pando Docker volume as its working copy, and keep its archives as Pando checkpoints.
+description: Use Pando volumes for sandbox files and checkpoints for run archives.
 ---
 
-You need a pull pool or trust whose hosts run Linux with Docker, a Pando store
-in an S3 bucket, and a shell with root on each host machine. Each sandbox then
-gets its working copy as a Docker volume of the store, and each archive of a
-run is a checkpoint of the store instead of an upload.
+You’ll need Linux hosts running Docker in a pull pool or trust, root shell access on each host, and a Pando store backed by an S3 bucket.
+
+Each sandbox uses a Docker volume from the store. Archiving a run creates a checkpoint in that store instead of uploading a separate archive.
 
 ## Set up Pando on each host
 
@@ -122,9 +121,7 @@ name. Build the new base from the old one:
 spotlight host base base-v2 --line acme/delivery --from base-v1
 ```
 
-A refresh moves each checkout to the latest commit of its default branch. It
-removes local changes and untracked files, but keeps ignored build output
-such as `node_modules`. Then it runs each setup again.
+A refresh discards local changes and removes untracked files. It keeps ignored build output such as `node_modules`. Each checkout moves to the latest commit on its default branch, then setup runs again.
 
 Then set `base = "base-v2"` in `working_copies` and apply. New working copies
 start from `base-v2`. A task whose last archive is in the store keeps opening

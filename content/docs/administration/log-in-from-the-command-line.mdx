@@ -1,21 +1,17 @@
 ---
 type: how-to
 icon: SquarePen
-title: Log in from the command line
-description: Log in to Spotlight with spotlight login, so that the spotlight command and Terraform on your machine act as you, and log out when you are done.
+title: Sign in from the command line
+description: Sign in to the Spotlight CLI and Terraform as yourself, then sign out when you’re done.
 ---
 
-You need the `spotlight` binary on your machine. To get it, see
-[Install script](/docs/reference/cli/install-script). You also need a
-Spotlight account.
+You’ll need a Spotlight account. If you haven’t installed `spotlight` on this machine, follow the [installation instructions](/docs/reference/cli/install-script) first.
 
-A login acts as you, with your role in each workspace that you are a member of.
-If you are an owner or admin, it can also manage secrets, runners and token
-trusts. See [Roles](/docs/reference/roles-and-permissions#roles). A login is
-for a person at a terminal. In CI, use an OIDC trust; see
-[Run Terraform from GitHub Actions without a stored token](/docs/configuration/run-terraform-from-github-actions).
+The CLI uses your [workspace role](/docs/reference/roles-and-permissions#roles). If you’re an owner or admin, it can also manage secrets, runners, and token trusts.
 
-## Log in
+Use this sign-in for interactive terminal sessions. For CI, [configure an OIDC trust](/docs/configuration/run-terraform-from-github-actions).
+
+## Sign in [#log-in]
 
 <Steps>
 <Step>
@@ -52,16 +48,12 @@ different computer.
 </Step>
 <Step>
 
-If the page asks you to log in, click **Continue with GitHub**.
+If the page asks you to sign in, select **Continue with GitHub**.
 
 </Step>
 <Step>
 
-The page shows "Approve the Spotlight CLI?" and a code. Make sure that the code
-is the same as the code in your terminal. Then click **Approve**.
-
-If you did not run `spotlight login`, or the codes are different, click
-**Deny**.
+On **Approve the Spotlight CLI?**, compare the code in your browser with the code in your terminal. Select **Approve** only if you started this sign-in from your terminal and the codes match. Otherwise, select **Deny**.
 
 </Step>
 <Step>
@@ -88,7 +80,7 @@ The command keeps the login in `credentials.json`, in `~/.config/spotlight`.
 See [spotlight login](/docs/reference/cli/spotlight-command#spotlight-login) for
 the other places it can use.
 
-## Log in to a self-hosted Spotlight
+## Sign in to self-hosted Spotlight [#log-in-to-a-self-hosted-spotlight]
 
 Give your deployment's [address](/docs/reference/glossary#spotlight-address)
 with `--url`, or set `SPOTLIGHT_URL`:
@@ -98,7 +90,7 @@ spotlight login --url https://spotlight.example.com
 ```
 
 The command keeps one login for each address. To use more than one Spotlight,
-log in to each.
+sign in to each.
 
 ## Use the login with Terraform
 
@@ -113,46 +105,37 @@ Then run `terraform plan` or `terraform apply` as usual. The provider uses your
 login and its address, and Spotlight checks your role for each change. Runner
 pools, secrets and trusts need a workspace admin.
 
-If you logged in to more than one address, set `url` or `SPOTLIGHT_URL` to the
-one to use. Do not set `token`, `SPOTLIGHT_API_TOKEN`, `oidc.trust` or
-`SPOTLIGHT_OIDC_TRUST`. If one of them is set, the provider uses it, not your
-login.
+If you’ve signed in to multiple deployments, set `url` or `SPOTLIGHT_URL` to choose one. Leave `token`, `SPOTLIGHT_API_TOKEN`, `oidc.trust`, and `SPOTLIGHT_OIDC_TRUST` unset. Any of these settings takes precedence over your personal credentials.
 
 `spotlight replay` also uses the login when `SPOTLIGHT_API_TOKEN` is not set.
-Set `SPOTLIGHT_URL` to the address that you logged in to. If you are a member of
+Set `SPOTLIGHT_URL` to the address that you signed in to. If you belong to
 more than one workspace, choose one with `--workspace <slug>` or
 `SPOTLIGHT_WORKSPACE`. Terraform needs no choice, because each resource names
 its workspace.
 
-## Log out
+## Sign out [#log-out]
 
 ```bash
 spotlight logout
 ```
 
-The command ends the session in Spotlight and removes the login from
-`credentials.json`. It prints `Signed out of <address>.` For a self-hosted
-Spotlight, add `--url <address>`.
+The command ends your session, removes the saved credentials from `credentials.json`, and prints `Signed out of <address>.` For a self-hosted deployment, add `--url <address>`.
 
-If Spotlight does not answer, the command still removes the login, and prints
-that the token stays valid until it expires.
+If Spotlight doesn’t respond, the CLI still removes the local credentials. It warns you that the token remains valid until it expires.
 
-In a terminal, `spotlight` without a command opens a dashboard that shows the
-login, by user and address. Press `a` to log in, or to log out. The dashboard
-logs in on its own screen: it shows the page and the code, and waits for your
-approval.
+You can also run `spotlight` without a subcommand to open the dashboard. It lists accounts by user and address. Press `a` to sign in or out. When signing in, follow the link and check the code before approving access.
 
 ## If something goes wrong
 
 | What you see | What to do |
 | --- | --- |
 | `spotlight login: the code expired before approval. Run spotlight login again` | You did not approve within 15 minutes. Run `spotlight login` again. |
-| `spotlight login: sign-in was denied in your browser` | Someone clicked **Deny**. Run `spotlight login` again and click **Approve**. |
-| The page shows "Code doesn't work" | The code expired, or it is not complete. Run `spotlight login` again and open the new address. |
-| Terraform shows `No API token` | The provider has no login. Run `spotlight login`. If you set `url` or `SPOTLIGHT_URL`, make sure that it is the address you logged in to. |
-| Terraform says `there are logins for <addresses>` | You logged in to more than one address. Set `url` or `SPOTLIGHT_URL` to the one to use. |
+| `spotlight login: sign-in was denied in your browser` | Someone clicked **Deny**. Run `spotlight login` again and select **Approve**. |
+| The page shows "Code doesn’t work" | The code expired, or it is not complete. Run `spotlight login` again and open the new address. |
+| Terraform shows `No API token` | The provider has no login. Run `spotlight login`. If you set `url` or `SPOTLIGHT_URL`, make sure that it is the address you signed in to. |
+| Terraform says `there are logins for <addresses>` | You signed in to more than one address. Set `url` or `SPOTLIGHT_URL` to the one to use. |
 | Terraform says that the login expired or was revoked | The session ended. A session ends after 7 days without use. Run `spotlight login --url <address>` again. |
-| An API call gets `401` with `The token is unknown, expired or revoked.` or `The token is not a current login.` | The session ended, or you logged out. Run `spotlight login` again. |
+| An API call gets `401` with `The token is unknown, expired or revoked.` or `The token is not a current login.` | The session ended, or you signed out. Run `spotlight login` again. |
 
 [Errors and messages](/docs/reference/errors-and-messages#command-line-login)
 lists every message.

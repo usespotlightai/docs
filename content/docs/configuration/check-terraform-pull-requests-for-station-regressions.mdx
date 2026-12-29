@@ -2,17 +2,12 @@
 type: how-to
 icon: SquarePen
 title: Check Terraform pull requests for station regressions
-description: Make a pull request that changes a work station fail its CI check when the change does worse than the live config on the station's past tasks.
+description: Test station changes against past tasks in CI before merging a Terraform pull request.
 ---
 
-Use this when your team changes its lines through pull requests to a Terraform
-repository, and you want each pull request that changes a work station to be
-tried on the station's past tasks before it merges. A CI job runs
-`spotlight replay check` on the saved plan. For each work station the plan
-changes, Spotlight [replays](/docs/improvement/why-changes-are-replayed-on-past-tasks)
-the station's replay set of past tasks under the planned change, compares the
-results with the station as it is now, and the job fails if the change did
-worse on more tasks than the line allows. You need:
+Run `spotlight replay check` in CI against the saved Terraform plan. For each work station the plan changes, Spotlight [replays past tasks](/docs/improvement/why-changes-are-replayed-on-past-tasks) from that station’s replay set and compares the proposed configuration with the live one. The check fails if performance drops on more tasks than the line allows.
+
+Before you start, you’ll need the following.
 
 - The line's Terraform planned in GitHub Actions. The workflow below builds on
   [Run Terraform from GitHub Actions without a stored token](/docs/configuration/run-terraform-from-github-actions).
@@ -41,10 +36,7 @@ images your hosts run with `SPOTLIGHT_RUNNER_IMAGE`. See
 
 ## Check the tasks each check replays
 
-A check of a station replays the replay set that Spotlight keeps for it. The
-set holds up to 30 of the station's recent runs, one for each task, and
-Spotlight refreshes it from new runs. A station with no set yet, or with no runs
-in its set, has nothing to replay, so its check is undecided.
+A replay set contains up to 30 recent runs from the station, one per task. Spotlight refreshes the set as new runs finish. If the station has no set or the set is empty, the check returns an undecided result.
 
 Nobody chooses the runs by hand. A task that a search of the station found
 to be the cause of its own failure, such as a task that cannot be done as

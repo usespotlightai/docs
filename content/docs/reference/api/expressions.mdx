@@ -2,12 +2,10 @@
 type: reference
 icon: BookText
 title: Expressions
-description: How expressions are written in integrations and hooks, the variables each position can read, what it returns, and how they are checked.
+description: CEL syntax, variables, and limits for integration and hook expressions.
 ---
 
-Expressions are [CEL](https://cel.dev). They are written in
-[integration definitions](/docs/reference/terraform/integration) and in
-[hooks](/docs/reference/terraform/hook). An expression is at most 2,000 characters.
+[Integration definitions](/docs/reference/terraform/integration) and [hooks](/docs/reference/terraform/hook) use [CEL](https://cel.dev) expressions. The maximum length is 2,000 characters per expression.
 
 ## Syntax
 
@@ -100,24 +98,24 @@ a check names a real index, as in `integration.webhook.events[0].when`.
 | `poll.request.capture.*` | | `cursor`, `connection`, `response`, `status`, `headers` |
 | `poll.cursor` | | `body`, `cursor` |
 | `poll.events.*` | as for `webhook.events.*` | `body`, `cursor`, and as for `webhook.events.*` |
-| `actions.*.request.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs` |
+| `actions.*.request.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `said`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs` |
 | `actions.*.request.expect.success` | bool | the above, `response`, `status`, `headers` |
 | `actions.*.request.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.usage.inputTokens`, `.outputTokens`, `.cost`, `.currency`, `.model` | | `task`, `ask`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs`, `response`, `status`, `capture` |
-| `actions.*.uploads.each` | list | `task`, `ask`, `target` |
+| `actions.*.usage.inputTokens`, `.outputTokens`, `.cost`, `.currency`, `.model` | | `task`, `ask`, `said`, `chat`, `reply`, `request`, `notice`, `target`, `connection`, `uploaded`, `inputs`, `response`, `status`, `capture` |
+| `actions.*.uploads.each` | list | `task`, `ask`, `said`, `target` |
 | `actions.*.uploads.prepare.url`, `.query.*`, `.headers.*`, `.body` | | the above, `connection`, `file` |
 | `actions.*.uploads.prepare.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.uploads.send.url`, `.query.*`, `.headers.*` | | `task`, `ask`, `target`, `connection`, `file`, `prepared` |
+| `actions.*.uploads.send.url`, `.query.*`, `.headers.*` | | `task`, `ask`, `said`, `target`, `connection`, `file`, `prepared` |
 | `actions.*.uploads.send.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.uploads.complete.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `target`, `connection`, `uploaded` |
+| `actions.*.uploads.complete.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `said`, `target`, `connection`, `uploaded` |
 | `actions.*.uploads.complete.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
-| `actions.*.uploads.ready.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `target`, `connection`, `file`, `prepared` |
+| `actions.*.uploads.ready.url`, `.query.*`, `.headers.*`, `.body` | | `task`, `ask`, `said`, `target`, `connection`, `file`, `prepared` |
 | `actions.*.uploads.ready.expect.success`, `.capture.*` | | the above, `response`, `status`, `headers` |
 | `tools.*.inputs.*.default` | | `task` |
 | `tools.*.output` | | `task`, `inputs`, `connection`, `response`, `status`, `capture` |
 | `connection.oauth2.identity` | | `response` |
-| `on.*.*.to.*` | | `task`, `ask`, `chat`, `reply`, `request`, `notice` |
-| `on.*.*.mark.*.value` | | `task`, `ask`, `request`, `target`, `connection`, `uploaded`, `response`, `capture` |
+| `on.*.*.to.*` | | `task`, `ask`, `said`, `chat`, `reply`, `request`, `notice` |
+| `on.*.*.mark.*.value` | | `task`, `ask`, `said`, `request`, `target`, `connection`, `uploaded`, `response`, `capture` |
 
 `item` is seen only when the event has `forEach`. `lookup` is seen only when
 the event's lookup has `call`. Captures are the names in
@@ -131,7 +129,7 @@ What an action has at run time depends on what calls it:
 | --- | --- |
 | a tool | `task`, `inputs`, `connection` |
 | an event's `lookup.call`, for a read-only tool | `inputs`, `connection` |
-| an `on` binding for a task event | `task`, `ask`, `target`, `uploaded`, `connection` |
+| an `on` binding for a task event | `task`, `ask`, `said`, `target`, `uploaded`, `connection` |
 | an `on` binding for a chat event | `chat`, `reply`, `target`, `uploaded`, `connection` |
 | an `on` binding for an inbox request event | `task`, `request`, `target`, `uploaded`, `connection` |
 | an `on` binding for a notice event | `notice`, `target`, `uploaded`, `connection` |
@@ -147,9 +145,7 @@ what calls it, as the table above lists:
 | `actions.*.uploads` fields | what a binding of a task event has. Only those bindings send files |
 | `tools.*.output` | what a tool has, and what a lookup has when a lookup of the same integration calls the tool |
 
-An action that nothing names is checked against what any caller has. An
-expression that reads a variable its caller does not have gets a warning, as in `does not check: Unknown variable: task. A notice event has no such variable`
-for a binding of `notice.raised` that reads `task.title`.
+Spotlight checks unreferenced actions against the variables available to every caller. If an expression uses a variable its caller lacks, validation returns a warning. For example, a `notice.raised` binding that reads `task.title` gets `does not check: Unknown variable: task. A notice event has no such variable`.
 
 ## Integration values
 
@@ -178,9 +174,9 @@ for a binding of `notice.raised` that reads `task.title`.
 | `task.title` | string | The task's title. |
 | `task.url` | dyn | The task's address in Spotlight. |
 | `task.pullRequests` | list of string | The addresses of the task's pull requests, one for each repository, the first opened first. Empty without one. |
-| `task.line` | string | The key of the task's line. |
-| `task.station` | string | The name of the task's station. |
-| `task.stationKey` | string | The key of the task's station. |
+| `task.line` | string | The task’s line key. |
+| `task.station` | string | The task’s station name. |
+| `task.stationKey` | string | The task’s station key. |
 | `task.marks` | map of string | The task's marks, by kind, as in `task.marks["slack.thread"]`. For a task created from a chat, also the chat's marks that do not find it. |
 
 `ask`:
@@ -189,13 +185,21 @@ for a binding of `notice.raised` that reads `task.title`.
 | --- | --- | --- |
 | `ask.body` | string | What the task asks, when it waits on a person; otherwise `""`. When it waits on an approval, ends with a link to decide it. |
 | `ask.link` | dyn | The address of the conversation in the inbox, or null. |
-| `ask.station` | string | The name of the task's station. |
+| `ask.station` | string | The task’s station name. |
 | `ask.attachments` | list | The files of the question, as a handover's screenshots. Each has `id`, `name`, `type` and `size`. Empty when the task does not wait on a person. |
+
+`said`:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `said.agent` | string | The name of the agent that spoke on the task, for `task.agent-replied`; otherwise `""`. |
+| `said.body` | string | What the agent said, for `task.agent-replied`; otherwise `""`. |
 
 `chat`:
 
 | Field | Type | Description |
 | --- | --- | --- |
+| `chat.agent` | dyn | The name of the agent that replies, or null when the chat has no named agent. |
 | `chat.marks` | map of string | The chat's marks, by kind, as in `chat.marks["slack.channel"]`. For `chat.refused`, the marks of the chat the happening was for, or the marks of the happening when there is no chat. |
 
 `reply`:
@@ -244,9 +248,9 @@ A hook's `match` is compiled into conditions of the same kind as `when`.
 | `task.id` | string | The task's id. |
 | `task.title` | string | The task's title. |
 | `task.url` | string | The task's address in Spotlight. |
-| `task.line` | string | The key of the task's line. |
-| `task.station` | string | The name of the task's station. |
-| `task.stationKey` | string | The key of the task's station. |
+| `task.line` | string | The task’s line key. |
+| `task.station` | string | The task’s station name. |
+| `task.stationKey` | string | The task’s station key. |
 | `task.marks` | map of string | The task's marks, by kind. |
 | `task.repositories` | list of string | The line's repositories, as `owner/name`. |
 | `task.pullRequest` | dyn | The address of the task's first pull request, or null. |
