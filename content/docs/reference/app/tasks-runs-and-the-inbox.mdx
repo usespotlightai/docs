@@ -16,7 +16,7 @@ A task occupies one station on a line at a time. Agents work on the task during 
 | Title | Up to 200 characters. Fixed once the task is created. |
 | Description | Markdown, up to 20,000 characters. Optional. Fixed once the task is created. |
 | Station | The task's current station. |
-| Assignee | The person responsible for answering the task’s questions in **Inbox**. Tasks you create go to you. For a task opened by a happening, Spotlight checks `opens.assignBy.email` first, then the line’s [`defaultAssignee`](/docs/reference/terraform/line#line-fields). If neither identifies a member, the task remains unassigned. See [Questions for the team](#questions-for-the-team). |
+| Assignee | The person responsible for answering the task’s questions in **Inbox**. Tasks you create go to you. You can assign a task only to a team member who still has access to the workspace. For a task opened by a happening, Spotlight checks `opens.assignBy.email` first, then the line’s [`defaultAssignee`](/docs/reference/terraform/line#line-fields). If neither identifies a member, the task remains unassigned. See [Questions for the team](#questions-for-the-team). |
 | Followers | Everyone who authored or co-authored a note in the task’s conversation. See [Following](#following). |
 | Created by | The creator’s name for tasks created by a person. |
 | Maintenance pattern | On a [maintenance task](/docs/reference/glossary#maintenance-task) only: the summary of the pattern it was filed to fix, linked to the pattern's page. Hovering shows `Fix for a recurring issue: <n> corrections on <m> tasks`, or `Fixes a usage pattern: <n> runs on <m> tasks`. |
@@ -201,15 +201,17 @@ trail, and a note's words never change.
 | --- | --- |
 | `asked` | A station puts the task to a person: a `review` handover, a failed or stopped run, an approval to decide, a [request to connect](#requests-to-connect); or a happening stops the run (see [Moves](#moves)); or the last task it [waited for](#blocked-tasks) was deleted. |
 | `passed` | The task moves to another station or is finished. It closes the open conversation. |
-| `answered` | A person answers in the inbox or on the run page, or a happening with a message answers the open conversation. |
-| `message` | A person sends a message to a running run, a happening arrives that leaves the task where it is, or a different failure arrives while the task awaits review. |
+| `answered` | A person answers in the inbox or on the run page, an agent [answers first](#questions-an-agent-gets-first), or a happening with a message answers the open conversation. |
+| `message` | A person sends a message to a running run, a person tags an agent, an agent writes without answering, a happening arrives that leaves the task where it is, or a different failure arrives while the task awaits review. |
 | `reopened` | A person reopens a conversation that a person resolved without an answer. |
 
-Each note has a voice, `station`, `person` or `world` (a happening). A note in
+Each note has a voice: `station`, `person`, `agent` (a named agent) or `world` (a happening). A note in
 the world voice also keeps the integration it came from, such as `github` or
 `slack`, and the inbox shows that integration's logo beside it. Each note has a
 form: `words`, `setup`, `resolved`, `approval`, `decision`, `failure`,
-`connection`, `held`, `resumed` or `reported`.
+`connection`, `held`, `resumed`, `reported`, `agent-talk` (between people and a
+named agent; the station does not get it) or `correction` (a person corrects an
+agent's answer).
 
 A conversation runs from an `asked` note to the next `passed` note. It is open
 until that `passed` note is written. A `reopened` note opens it again.
@@ -251,6 +253,8 @@ Any other ending is handled as `review`, with one of these notes:
 | The platform pool may no longer use secrets | `The operator of this deployment stopped letting the platform pool use secrets while the run was going on; answer the task to try again.`, with the failure `secrets-not-allowed`. |
 | The runner was lost, or the host stopped the sandbox at its run timeout, on the last attempt | `The run did not finish after <n> attempts. Spotlight does not try it again.`, with the failure `runner-lost` or `timed-out`. |
 | The run was stopped | `A person stopped the run. The task is back with you.` |
+| The run was stopped after it handed over to a station | `The run handed over the task to <Station>. A person stopped the run, so the task did not move on. Move the task to <Station>, or answer it to have the station continue.` |
+| The run was stopped after it handed over as `done`, and no row above about `done` applies | `The run handed over the task as done. A person stopped the run, so the task did not finish. Close the task if nothing is left to do, or answer it to have the station continue.` The note suggests closing the task. |
 | A hook on `handover.submitting` denied it | The hook's reason, then `Note from the run: <note>`. See [`spotlight_hook`](/docs/reference/terraform/hook). |
 
 Where the handover had a note, a note in this table about a station key or
@@ -475,8 +479,9 @@ person who looks. A task or a run waits for you when all of these are true:
   or the run that asked the question. An older suspended run does not wait.
 - You [act on the task's team](/docs/reference/roles-and-permissions#team-access).
 - You are the task's assignee, the open question asks you by name (an approval
-  or a connection ask for you), or the task has no assignee and you are a
-  member of its team.
+  or a connection ask for you), or you are a member of the task's team and the
+  task has no assignee, or one who
+  [can't act on the team](#when-the-assignee-cant-act).
 
 This is the same rule as for the [inbox](#the-inbox). When a task is assigned
 to a person, only that person sees "Waiting for you" for it on the board, on
@@ -1254,12 +1259,13 @@ collapsed or expanded are kept in the browser.
 | --- | --- |
 | resolved | A `passed` note has closed the conversation. |
 | working | The conversation is open, the task has a current run, and the task does not await a person. |
-| unread | An `asked` note in the conversation has not been read. Opening the item reads it. Never set on an item of a task the person [follows](#following). |
-| failure | The conversation contains a failure. Shown as `×N` once it has occurred N times, N being 2 or more. |
+| unread | An `asked` note in the conversation has not been read. Opening the item reads it, and an answer reads it for everybody. A new failure while the question waits makes the item unread again. Never set on an item of a task the person [follows](#following). |
+| failure | A run or a hook failed, and no run has asked a question since. An answer alone does not clear it. Shown as `×N` once the same failure has occurred N times in a row, N being 2 or more. |
 
 An item can be answered by the person it [waits for](#waiting-for-you): the
 task's assignee, the person an approval or a connection asks, or a member of
-the task's team when the task has no assignee. A person who drives the task's
+the task's team when the task has no assignee, or one who
+[can't act on the team](#when-the-assignee-cant-act). A person who drives the task's
 hold can answer it too. Only an open conversation can be answered. An answer writes an `answered` note. The run that asked carries
 on; if the task has no current run and the station has a harness, a run starts there,
 taking up the harness session where the last run left it.
@@ -1361,6 +1367,45 @@ person who holds the task stays the assignee, and an approval that names a
 person stays for that person to decide.
 The read state is shared: when one member opens the item, it is read for all of
 them.
+
+#### When the assignee can't act
+
+An assignee can't act on the team while they are suspended, or once they have
+left the workspace or the team. The same holds for a workspace admin who is not
+on the team and loses the role. The task then asks the whole team, as if it had no
+assignee:
+
+- The person stays the assignee until someone answers or resolves the
+  question. That person becomes the assignee, unless the task is on hold.
+- If the assignee can act again before that, the question is theirs again.
+- An approval for that person's own account still names them, and only they can
+  approve it. The team can dismiss it, resolve it, or message the run.
+
+### Questions an agent gets first
+
+When a named agent follows a task, it gets the task's questions before people
+do, for 15 minutes. The question is not in anyone's inbox during that time. It
+reaches people when the agent passes it on, ends its turn without an answer, or
+runs out of time. An answer after that is only advice: the question stays open.
+See [Let an agent answer first](/docs/agents/tag-an-agent#let-an-agent-answer-first).
+
+These go to people at once:
+
+| When | Line under the question |
+| --- | --- |
+| The task waits for an approval or a [connection](#requests-to-connect), or is on hold. | none |
+| A person stopped the run. | none |
+| The same trouble comes again after an answer let the work go on. | What came again, such as `The station failed again.` or `The checks failed again.` |
+| A person corrected an agent's answer, and no person has answered a question since. | `A person corrected an agent’s last answer, so a person answers this one.` |
+| Agents gave the last 3 answers on the task. | `Agents gave the last 3 answers here, so a person answers this one.` |
+
+The count of 3 covers all agents and all stations. It starts again when a person
+answers, writes to the task, corrects an agent, moves the task, holds it or
+reopens it.
+
+A team member who tags an agent after the question lets that agent answer it,
+except an approval, a connection or a task on hold. After a stopped run, the
+tag must come after the stop.
 
 ### Following
 
@@ -1795,9 +1840,15 @@ the line's `spotlight_line` resource and of its prompt file,
 station as `<station> on <line>`, linked to the station. If the station has left the team's lines,
 the agent is told so.
 
-Chat runs have priority over task runs.
-[Which run goes first](/docs/runs/which-run-goes-first) gives the
-reasons.
+Runs that wait for a runner go in this order:
+
+1. A chat that a person wrote in, or an agent that a person tagged on a task.
+2. An agent's run for a task's question.
+3. Station runs, those nearest the end of their line first.
+4. Runs nobody waits for, such as an agent's routines.
+5. Replays and searches.
+
+See [Which run goes first](/docs/runs/which-run-goes-first).
 
 ### Where a chat runs
 
@@ -1837,8 +1888,9 @@ It ends with `, after <tasks>` when the task waits for other tasks, and names
 `a station that was deleted` once the station is gone. Under it, until the task
 is created, are the description and the files given with `attach`, when there
 are any. "Dismiss" and "Create task" act only on an open proposal, and "Create
-task" is off while the station is deleted. A dismissed or replaced card is
-folded, and "Restore" opens the proposal again. `Copy <title>` copies the title
+task" is off while the station is deleted. "Dismiss" first asks for an optional
+reason, up to 500 characters, which the card then shows as `Reason: <reason>`. A
+dismissed or replaced card is folded, and "Restore" opens the proposal again. `Copy <title>` copies the title
 and the description.
 
 A proposal can wait for other proposals of the chat and for open tasks of the
@@ -1851,6 +1903,11 @@ task's "Activity" and in the inbox, as a request on the task.
 An accepted proposal creates the task at the proposed station, with a copy of
 each file on the proposal and the proposal's `base`, if it has one. A task created at a station with a harness starts a
 run at once.
+
+The chat that proposed a task shows one line when the task ends or fails:
+`Completed <task>.`, `Completed <task> in <pull request>.`, `<task> failed at <station>.`,
+`Deleted <task>.` or `<person> cancelled <task>.` The agent reads it with your next
+message.
 
 ### Pull requests from a chat
 
