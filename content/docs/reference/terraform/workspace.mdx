@@ -2,19 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_workspace
-description: The fields of a workspace, who may create, change and delete one, and what a workspace created in the web app starts with.
+description: Workspace membership, roles, GitHub connection, and shared resources.
 ---
 
-The `spotlight_workspace` resource, and the workspace resource of the API: the
-top-level account, which has teams, members and their roles, the GitHub
-connection, secrets, runners and workspace tokens.
+`spotlight_workspace` represents the top-level account. It contains teams, members and their roles, the GitHub connection, secrets, runners, and workspace tokens.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `workspace` | `/api/v1/resources/workspaces` | `spotlight_workspace` | `<slug>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -37,7 +34,7 @@ resource "spotlight_workspace" "acme" {
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | string | required | What the workspace is called. 1 to 100 characters. |
-| `slug` | string | required | The workspace's address in URLs, as in `/w/acme`. Lowercase letters and digits, with single dashes between them, at most 48 characters, written exactly as it is kept. Immutable: an update that changes it is rejected; Terraform replaces the resource. |
+| `slug` | string | required | The workspace's address in URLs, as in `/w/acme`. Lowercase letters and digits, with single dashes between them, at most 48 characters, written exactly as it is kept. Immutable. The API rejects changes to this field. Terraform replaces the resource if you change it. |
 | `outboundHosts` | array of strings | `[]` | The hosts that Spotlight may call for the workspace's configuration. Empty adds no limit to the deployment's list. See [Outbound hosts](#outbound-hosts). In Terraform, `outbound_hosts`. |
 
 ## Rules
@@ -58,11 +55,9 @@ each permission.
 
 ## Outbound hosts
 
-An entry is a host, such as `api.example.com`, or a pattern, such as
-`*.example.com`. A pattern allows each subdomain of the domain:
-`*.example.com` allows `api.example.com`, not `example.com`. An entry has no
-scheme, port or path. Spotlight keeps each entry once, in lowercase, without a
-dot at the end, and keeps and returns the entries sorted.
+Each entry is a hostname such as `api.example.com` or a wildcard pattern such as `*.example.com`. A wildcard covers subdomains like `api.example.com` and excludes the parent `example.com`. Omit the scheme, port, and path.
+
+Spotlight converts entries to lowercase, removes trailing dots and duplicates, and stores and returns the sorted list.
 
 When the list is not empty, Spotlight calls for this workspace only the hosts
 that the list allows and the deployment allows. The calls it applies to, and how
@@ -96,8 +91,9 @@ A value that is not a list is rejected with an error at `outboundHosts`:
 
 ## A workspace created in the web app
 
-The web app's form requests a workspace name, a workspace URL (the slug) and a
-team name. It creates, in one step:
+The form requires a workspace name, URL slug, team name, and answer to **What is your role?** The referral question is optional. The survey describes your job and doesn’t change your workspace permissions.
+
+Submitting the form creates the following resources together.
 
 - the workspace, with the person as its owner;
 - its first team, with the given name and a key made from it: lowercased, each

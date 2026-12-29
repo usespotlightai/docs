@@ -2,14 +2,12 @@
 type: reference
 icon: BookText
 title: Resource API
-description: The HTTP API that creates, reads, changes and deletes a workspace's configuration, and the conventions every resource follows.
+description: Resource endpoints, request headers, version checks, and error responses for workspace configuration.
 ---
 
-Configuration is written through the resource API, under
-`https://app.usespotlight.tech/api/v1/resources`, or under `/api/v1/resources` on your
-deployment's address on a [self-hosted Spotlight](/docs/reference/glossary#spotlight-address). The
-[Terraform provider](/docs/reference/terraform/terraform-provider) calls the same
-endpoints. The web app shows configuration read-only.
+The [Terraform provider](/docs/reference/terraform/terraform-provider) and direct API clients use the same endpoints to change configuration. The web app displays these settings as read-only.
+
+The hosted base URL is `https://app.usespotlight.tech/api/v1/resources`. For [self-hosted Spotlight](/docs/reference/glossary#spotlight-address), append `/api/v1/resources` to your deployment’s address.
 
 Request and response bodies are JSON with camelCase field names. Errors are
 `application/problem+json`.
@@ -22,12 +20,9 @@ Request and response bodies are JSON with camelCase field names. Errors are
 | A person's login from [`spotlight login`](/docs/reference/cli/spotlight-command#spotlight-login) | `Authorization: Bearer <token>` | as that person, within their role in each workspace |
 | A [workspace token](/docs/reference/api/workspace-token) | `Authorization: Bearer <token>` | only within its own workspace, and only as its scopes allow |
 
-A login is accepted on every route. On a route that takes workspace tokens, a
-bearer token is tried as a workspace token first, then as a login. A login ends
-after 7 days without use, and each use renews it.
+Every route accepts a personal sign-in. On routes that also accept workspace tokens, Spotlight checks a bearer token as a workspace token first, then as a personal sign-in. Each use renews the personal session. It expires after 7 days of inactivity.
 
-A request with no credential gets `401`. A bearer token that is not accepted
-gets `401` with one of these details:
+Missing credentials return `401`. If Spotlight rejects a bearer token, the `401` response includes one of the following details.
 
 | Route | Detail |
 | --- | --- |

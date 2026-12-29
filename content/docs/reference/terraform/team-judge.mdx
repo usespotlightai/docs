@@ -2,20 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_team_judge
-description: The harness, profile, model and effort that judge a team's replays, calibrations and searches. Spotlight has no default.
+description: Judge configuration shared across a team’s replay and evaluation sessions.
 ---
 
-The `spotlight_team_judge` resource, and the API's `team-judge` kind: the one
-judge every judging session of a team runs on. It judges replays,
-calibrations, searches, canaries and checks, whatever harness the judged run
-used. Provider v0.1.0-rc.16 or later.
+`spotlight_team_judge` selects one judge for the team’s replays, calibrations, searches, canaries, and checks. The same judge evaluates runs across harnesses. The API kind is `team-judge`. Requires provider v0.1.0-rc.16 or later.
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `team-judge` | `/api/v1/resources/teams/{teamId}/team-judges` | `spotlight_team_judge` | `<team key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -34,7 +30,7 @@ resource "spotlight_team_judge" "core" {
 }
 ```
 
-The `judge` profile is empty on purpose: a judge runs no tools.
+Leave the `judge` profile empty because the judge runs without tools.
 
 ## Fields
 
@@ -64,10 +60,10 @@ The `judge` profile is empty on purpose: a judge runs no tools.
 | Station page | `Judged by <model> (<effort>) on profile <profile>.` | The team's judge. |
 | Station page | `Set the team's judge in Terraform.` | The team has no judge. |
 | Station page | `Spotlight can't run this judge, so change its harness or profile in Terraform.` | Runners refused the judge. Spotlight tries it again after a day. |
-| Apply | `The team has no harness profile <key>.` | `profile` names no profile of the team. |
-| Apply | `A judge runs no tools, so take <keys> out of the profile's <harness> native settings.` | The profile starts tools. |
-| Apply | `A judge gets no sandbox env, so store <variable> as a workspace secret of that name.` | The profile passes the sign-in as sandbox env. |
-| Apply | `Name a model id, such as claude-opus-5-5, not the alias <model>.` | `model` is an alias. |
+| Apply | `Harness profile <key> not found on this team.` | `profile` names no profile of the team. |
+| Apply | `Judges can’t use tools. Remove <keys> from the profile’s native settings for <harness>.` | The profile starts tools. |
+| Apply | `Judges can’t use sandbox environment variables. Save <variable> as a workspace secret with the same name.` | The profile passes the sign-in as sandbox env. |
+| Apply | `Use a model ID such as claude-opus-5-5 instead of the alias <model>.` | `model` is an alias. |
 
 ## In Terraform
 

@@ -2,19 +2,16 @@
 type: reference
 icon: BookText
 title: spotlight_agent
-description: A named agent of a team, with its prompt, tools, monthly ceiling, the lines it starts tasks on and its routines.
+description: Fields and provider requirements for a team’s named agent.
 ---
 
-The `spotlight_agent` resource, and the API's `agent` kind: one
-[named agent](/docs/agents/agents-on-your-team) of a team. Needs a provider
-release after v0.1.0-rc.16.
+`spotlight_agent` defines one [named agent](/docs/agents/agents-on-your-team) for a team. Its API kind is `agent`. Provider `0.1.0-rc.16` doesn’t include this resource. Before you use the examples below, verify that your provider release includes `spotlight_agent`. Until then, [manage named agents in the app](/docs/agents/agents-on-your-team).
 
 | Kind | Endpoint | Terraform | Address |
 | --- | --- | --- | --- |
 | `agent` | `/api/v1/resources/teams/{teamId}/agents` | `spotlight_agent` | `<team key>/<key>` |
 
-See [Resource API](/docs/reference/api/resource-api) for the operations, headers
-and errors every kind shares.
+For shared operations, headers, and error responses, see the [Resource API](/docs/reference/api/resource-api).
 
 ## Example
 
@@ -93,9 +90,9 @@ Read-only:
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `lines` | list of string | `[]` | The keys of the lines it may start tasks on. On other lines, it proposes them. |
+| `lines` | list of string | `[]` | Lines where the agent can start tasks on its own. On other lines, it proposes tasks for approval. |
 | `file` | string | `automatic` | `automatic` starts tasks. `propose` only proposes them. |
-| `maxOpen` | integer | `2` | How many tasks of its own may be open, 1 to 20. Above that, it proposes them. In Terraform, `max_open`. |
+| `maxOpen` | integer | `2` | Maximum number of tasks the agent can have open on its own, from 1 to 20. At the limit, it proposes additional tasks. In Terraform, use `max_open`. |
 
 These rules are for tasks that nobody asked for.
 
@@ -110,8 +107,7 @@ These rules are for tasks that nobody asked for.
 | `match` | map of string | none | What the event must have, by field. Without it, every event of that name starts the routine. |
 | `instruction` | string | required | What the agent does then, in at most 4,000 characters. |
 
-Set `cron` or `on`, not both. An agent can have 50 routines, those that people
-ask for in a chat included.
+Choose either `cron` or `on` for each routine. The limit is 50 routines per agent, including routines requested in chat.
 
 `match` compares whole values. Events from GitHub have `repository`, `branch`,
 `pull_request`, `label` and `author`, when GitHub sends them. Events from another
@@ -140,7 +136,7 @@ import {
 ```
 
 The plan changes `managed_by` from `app` to `terraform`. After the apply, people
-can no longer change its settings in Spotlight. The
+change its settings in Terraform. They can still pause and resume the agent in Spotlight. The
 [workspace export](/docs/reference/api/resource-api#export) writes these blocks
 for you.
 

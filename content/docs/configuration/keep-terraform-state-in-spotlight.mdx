@@ -2,14 +2,12 @@
 type: how-to
 icon: SquarePen
 title: Keep Terraform state in Spotlight
-description: Store the state of the workspace's Terraform configuration in Spotlight, and sign in to it with the same login, token or OIDC trust the provider uses.
+description: Use Terraform’s HTTP backend to store workspace state in Spotlight with your existing credentials.
 ---
 
-Terraform needs a place to keep the state of the configuration between runs.
-Spotlight keeps it for the workspace, through Terraform's built-in `http`
-backend, so the configuration needs no other storage account. The
-[setup skill](/docs/configuration/let-the-agent-write-your-first-terraform)
-writes this backend when the team has none. You need:
+Spotlight can store Terraform state between runs using Terraform’s built-in `http` backend. You don’t need a separate storage account. If your team doesn’t have a backend yet, the [setup skill](/docs/configuration/let-the-agent-write-your-first-terraform) configures one for you.
+
+Before you start, check the following prerequisites.
 
 - A Terraform configuration for the workspace. If you don't have one,
   [put the workspace under Terraform](/docs/configuration/manage-spotlight-with-terraform)
@@ -45,7 +43,7 @@ give each its own state name in place of `default`.
 
 ## Sign in from your machine
 
-[Log in from the command line](/docs/administration/log-in-from-the-command-line),
+[Sign in from the command line](/docs/administration/log-in-from-the-command-line),
 then give Terraform the token of your login:
 
 ```bash
@@ -71,9 +69,7 @@ resources are all there:
 terraform state list
 ```
 
-If the configuration had no state yet, run `terraform init` without the flag.
-Move each configuration's state to a state name of its own: a name that holds
-another configuration's state refuses it.
+If there’s no existing state, run `terraform init` without the flag. Choose a separate state name for each configuration. Spotlight rejects a migration if that name already holds another configuration’s state.
 
 ## Sign in from CI
 

@@ -2,15 +2,12 @@
 type: reference
 icon: BookText
 title: Roles and permissions
-description: Workspace roles, the permissions they and workspace token scopes grant, and the rules for changing roles, inviting people to the workspace, connecting GitHub and connecting integrations.
+description: Workspace roles, team access, and the permissions granted by token scopes.
 ---
 
-A person's authority comes from their role in a workspace, in the web app and
-through a [login](/docs/reference/glossary#login) from `spotlight login`. A workspace token's
-authority comes from its scopes. Teams have no roles of their own. Who may
-work on a team's tasks, and who may answer its questions, is in
-[Team access](#team-access). Reading how a team's work turned out is in
-[Team outcomes](#team-outcomes).
+Your workspace role determines what you can do in the web app and through a CLI [sign-in](/docs/reference/glossary#login) with `spotlight login`. Workspace tokens use scopes. Teams have no separate roles.
+
+See [Team access](#team-access) for who can work on tasks and answer questions. See [Team outcomes](#team-outcomes) for who can view results.
 
 ## Roles
 
@@ -78,26 +75,25 @@ A team gives two levels of access to its tasks.
 
 | Level | Who | Allows |
 | --- | --- | --- |
-| Acts on the team | People on the team, the workspace's owners and admins, and workspace tokens of the workspace. | Send messages to the team's runs and stop them, move tasks, assign them to people on the team, and drive or resume a task on hold. A message that puts a task on hold assigns it to the sender, so only people on the team can send one. |
-| On the team | People on the team. | Be assigned a task. Answer or resolve a question on a task with no assignee, get it in their inbox, and see it [wait for them](/docs/reference/app/tasks-runs-and-the-inbox#waiting-for-you). |
+| Acts on the team | Team members, workspace owners and admins, and tokens issued for this workspace. | Send messages to the team's runs and stop them, move tasks, assign them to team members, and drive or resume a task on hold. A message that puts a task on hold assigns it to the sender, so only team members can send one. |
+| On the team | Team members. | Be assigned a task. Answer or resolve a question on a task with no assignee, get it in their inbox, and see it [wait for them](/docs/reference/app/tasks-runs-and-the-inbox#waiting-for-you). |
 
 The first answer to a question on a task with no assignee assigns the task, so
-an owner or admin of the workspace who is not on the team cannot answer it, and
+a workspace owner or admin who is not on the team cannot answer it, and
 is answered `403`. See
 [Questions for the team](/docs/reference/app/tasks-runs-and-the-inbox#questions-for-the-team).
 
 People at both levels may add an [agent](/docs/agents/agents-on-your-team#what-it-may-do),
 change it, and pause and resume it. Only owners and admins may change its tools,
-lines and ceiling, or delete it. Only people on the team can read and write in its
-chats.
+lines and ceiling, or delete it. Team members can read and write in the agent’s team chat. Only the person who started a private chat can read and reply to it.
 
 ## Team outcomes
 
 How a team's work turned out can be read only by:
 
-- people on the team;
-- the workspace's owners and admins;
-- workspace tokens of the workspace with the `read` scope.
+- team members;
+- workspace owners and admins;
+- tokens issued for this workspace with the `read` scope.
 
 Anyone else is answered `404`, as for something that does not exist.
 
@@ -107,8 +103,8 @@ Anyone else is answered `404`, as for something that does not exist.
 | Station alert items | Inbox items saying that an alert of a station fired. They reach no one else. |
 | Insights | Every tab of a team's Insights page, the [Insights API](/docs/reference/api/insights), and the [Replayed candidates API](/docs/reference/api/replayed-candidates). |
 | Replay checks | A work station's replay checks, through the [Replay checks API](/docs/reference/api/replay-checks). Starting a check also needs `plan`. Replays, searches and their runs do not show in the app. |
-| Config change outcomes | The outcome verdict of each station config change, under Impact on the Insights Stations tab and through the [Insights API](/docs/reference/api/insights#config-change-outcomes), and the notice when a change made a station worse. The notice reaches every member of the team. |
-| Search notices | Inbox notices about a station's searches: a config pull request opened or failed, a stalled search's causes, and a skip a person must fix. They reach every member of the team. See [Notices](/docs/reference/app/searches#notices). |
+| Config change outcomes | The outcome verdict of each station config change, under Impact on the Insights Stations tab and through the [Insights API](/docs/reference/api/insights#config-change-outcomes), and the notice when a change made a station worse. The notice reaches every team member. |
+| Search notices | Inbox notices about a station's searches: a config pull request opened or failed, a stalled search's causes, and a skip a person must fix. They reach every team member. See [Notices](/docs/reference/app/searches#notices). |
 
 ## Members
 
@@ -142,12 +138,12 @@ these:
 
 | Status | Message | Cause |
 | --- | --- | --- |
-| `403` | `This person is not a member of this workspace.` | The person is not a member of the workspace. |
-| `403` | `Only an owner or an admin can set roles.` | The caller is not an owner or admin. |
-| `403` | `You can only set roles for people below you.` | An admin changing an owner or another admin. |
-| `403` | `You cannot change your own role.` | An admin changing their own role. |
-| `403` | `You cannot assign a role above your own.` | An admin assigns the `owner` role. |
-| `409` | `The workspace needs at least one owner. Please make someone else an owner first.` | The last owner is assigned another role. |
+| `403` | `This person isn’t a workspace member.` | The person is not a workspace member. |
+| `403` | `Only owners and admins can change roles.` | The caller isn’t an owner or admin. |
+| `403` | `You can only change roles for members with a lower role than yours.` | An admin changing an owner or another admin. |
+| `403` | `You can’t change your own role.` | An admin changing their own role. |
+| `403` | `You can’t assign a role higher than your own.` | An admin assigns the `owner` role. |
+| `409` | `A workspace needs at least one owner. Make someone else an owner first.` | The last owner is assigned another role. |
 
 The web app offers a role menu only where more than one role can be assigned.
 
@@ -166,17 +162,14 @@ optionally names teams of the workspace to join.
 | Accept an invite | `POST /api/invites/{token}/accept` | The person signed in with the invited address. |
 | Add a member to a team | `POST /api/teams/{teamId}/members` | Owners and admins. |
 
-Every action but reading an invite link needs a person signed in; a workspace
-token is answered `401`. A caller who is not an owner or admin of the workspace
-is answered `404` by the actions only they may take, as for a workspace that
-does not exist.
+Only reading an invitation link is available without signing in. Workspace tokens receive `401`. For actions restricted to workspace owners and admins, other signed-in callers receive `404`, the same response as for an unknown workspace.
 
 - An invite assigns the `admin` or `member` role. Nobody is invited as an
   `owner`; owners and admins may both invite as `admin`.
 - One request invites 1 to 50 addresses, all with the same role and teams.
   Addresses are compared without regard to case, and a repeated address is
   invited once.
-- An address that belongs to a member of the workspace is sent nothing.
+- An address that belongs to a workspace member is sent nothing.
 - Spotlight resends the invite of an address that has a pending or expired
   invite, with a new link, the role and teams of this request, and a fresh 14
   days. An address whose
@@ -201,7 +194,7 @@ Each address in an invite request gets one outcome:
 | `invited` | "Invited" | A new invite was emailed. |
 | `resent` | "Resent" | A pending or expired invite was emailed again. |
 | `already-a-member` | "Already a member" | The address belongs to a member. Nothing was sent. |
-| `not-sent` | "Not sent. Please resend it from Pending invites." | The invite was written but the email could not be sent. |
+| `not-sent` | "Invitation not sent. Resend it from Pending invites." | The invite was written but the email could not be sent. |
 
 The email's subject reads `<inviter> invited you to join <workspace> on Spotlight`,
 names the teams the invite joins, and links to `/invites/<token>` at the
@@ -250,14 +243,14 @@ Connecting a GitHub App installation to a workspace needs both:
 
 | Condition | Checked by |
 | --- | --- |
-| The person is an owner or admin of the workspace. | Their workspace role. |
-| The person is an admin of the installation. | GitHub, with the person's GitHub sign-in. For an organisation's installation, they are an active admin of the organisation. For a user's installation, they are that user. |
+| The person is a workspace owner or admin. | Their workspace role. |
+| The person is an admin of the installation. | GitHub, with the person's GitHub sign-in. For an organization's installation, they are an active admin of the organization. For a user's installation, they are that user. |
 
 | Status | Message | Cause |
 | --- | --- | --- |
 | `403` | `Only a workspace owner or admin can connect GitHub.` | Not an owner or admin. |
-| `403` | `You are not an admin of this GitHub installation.` | Not an admin of the installation. |
-| `403` | `GitHub could not confirm this installation is yours. Please sign in again.` | GitHub would not say. |
+| `403` | `You need admin access to this GitHub installation.` | Not an admin of the installation. |
+| `403` | `GitHub couldn’t verify that you own this installation. Sign in again.` | GitHub would not say. |
 | `409` | `GitHub installation <id> is connected to another workspace. Please disconnect it there first.` | Connected to another workspace. |
 
 One installation connects one workspace. See
@@ -272,9 +265,9 @@ one. See [Acts as](/docs/reference/terraform/integration#acts-as).
 
 | Action | Who may |
 | --- | --- |
-| Connect or reconnect the team | An owner or admin of the workspace. |
+| Connect or reconnect the team | A workspace owner or admin. |
 | Connect, reconnect or disconnect their own account | Any person on the team, for an integration whose `actsAs` is `requester`. |
-| See who on the team has connected, with their linked accounts | An owner or admin of the workspace. Nobody sees another person's token. |
+| See who on the team has connected, with their linked accounts | A workspace owner or admin. Nobody sees another person's token. |
 | Disconnect another person | Nobody. |
 | Set what to ask of each tool's calls made with their own connection | Any person on the team, for themselves only, for an integration whose `actsAs` is `requester`. |
 | Approve a call that asks because of a person's own rule | Only that person. The task is put to them. Whoever may answer the task can dismiss the call. |

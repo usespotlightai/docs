@@ -2,14 +2,12 @@
 type: how-to
 icon: SquarePen
 title: Create a pull pool and get its token
-description: Create a pull pool from the web app, with Terraform or through the resource API, and keep the token its hosts claim work with.
+description: Create a pool and save the token your hosts use to claim work.
 ---
 
-A host claims work with its pool's token. To create the pool you need to be an
-owner or admin of the workspace, or to have a
-[workspace token](/docs/administration/issue-a-workspace-token) with the `runners`
-scope. Spotlight keeps only a hash of the token, so store the value as soon as
-you have it.
+Sign in as a workspace owner or admin, or use a [workspace token](/docs/administration/issue-a-workspace-token) with the `runners` scope.
+
+Save the pool token as soon as you create it. Hosts need it to claim work, and Spotlight stores only its hash.
 
 ## Create the pool
 
@@ -19,9 +17,9 @@ can't be changed later.
 <Tabs items={['Web app', 'Terraform', 'Resource API']}>
 <Tab value="Web app">
 
-On the **Runners** page, click **Add a host**, or **Add the first host** while
+On the **Runners** page, select **Add a host**, or **Add the first host** while
 no host serves the workspace. Under **Create a pool**, type your key in
-**Pool name** and click **Create pool**. The field starts empty and shows
+**Pool name** and select **Create pool**. The field starts empty and shows
 `self-hosted` as a placeholder. If a pool already has that name, it shows the
 next free one: `self-hosted-2`, then `self-hosted-3`, and so on. If you leave
 the field empty, **Create pool** creates the pool with the name shown. The name
@@ -82,7 +80,7 @@ terraform output -raw build_machines_token
 
 The token is kept in the Terraform state as part of `random_password`, so
 treat the state as secret. If you leave `token` out, Spotlight issues a token
-that Terraform does not keep, and you cannot read it back.
+that Terraform does not keep, and you can’t read it back.
 
 </Tab>
 <Tab value="Resource API">
@@ -101,10 +99,7 @@ const created = await fetch(`/api/v1/resources/workspaces/${workspace.id}/runner
 console.log(created.status, created.headers.get('spotlight-pool-token'));
 ```
 
-The console prints `201` and the token. The token is in the
-`Spotlight-Pool-Token` response header of this response only; a retry with the
-same idempotency key does not return it. A `403` means you are not an owner or admin of
-the workspace.
+On success, the console prints `201` and the token. Save the `Spotlight-Pool-Token` response header now. Retrying with the same idempotency key won’t return the token again. If you get `403`, check that you’re a workspace owner or admin.
 
 To call the API from elsewhere, send the same request with
 `Authorization: Bearer <workspace token>`.
@@ -116,7 +111,7 @@ To call the API from elsewhere, send the same request with
 
 If lines should be able to send work to this pool in particular, give it
 labels. In Terraform, add `labels = ["linux"]`; in the API body, add
-`"labels": ["linux"]`. [Send a line's work to particular runners](/docs/hosts/place-work-on-particular-runners)
+`"labels": ["linux"]`. [Choose runners for a line or station](/docs/hosts/place-work-on-particular-runners)
 shows how lines name them.
 
 ## Limit how many runs it takes

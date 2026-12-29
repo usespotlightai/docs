@@ -2,12 +2,14 @@
 type: how-to
 icon: SquarePen
 title: Manage Spotlight with Terraform
-description: Adopt a workspace from its Terraform export, then change its configuration with the Spotlight provider.
+description: Import an existing workspace into Terraform and manage subsequent changes with the Spotlight provider.
 ---
 
-Once a workspace is under Terraform, its teams, lines, skills, memories, integrations,
-hooks, harness profiles, secrets, OIDC trusts and runner configuration change
-through `terraform apply`. You need:
+Once Terraform manages your workspace, use `terraform apply` to change teams, named agents, lines, skills, memories, integrations, hooks, harness profiles, secrets, OIDC trusts, and runner settings.
+
+Check the exported module before importing. If it contains [`spotlight_agent`](/docs/reference/terraform/agent), you need a provider that includes that resource. Version `0.1.0-rc.16` can’t apply that module.
+
+You’ll also need the following.
 
 - Terraform 1.11 or later. The module contains write-only values, such as secret
   values, which older versions cannot send.
@@ -17,15 +19,13 @@ through `terraform apply`. You need:
   `runners` if it manages runner pools or runner trusts, and `trusts` if it manages
   OIDC trusts.
 - To apply from your machine as yourself, the `spotlight` binary. With it, you
-  can [log in from the command line](/docs/administration/log-in-from-the-command-line)
+  can [sign in from the command line](/docs/administration/log-in-from-the-command-line)
   in place of the token. A login acts with your role, so a module that manages
   secrets, runners or OIDC trusts needs an owner or admin.
 
 ## Export the workspace
 
-To have the agent write the first Terraform for you, adapted to your code and
-tools, [let your agent write your team's first Terraform](/docs/configuration/let-the-agent-write-your-first-terraform)
-instead, then go on to [Point the provider at Spotlight](#point-the-provider-at-spotlight).
+To adapt the export to your repositories with a local coding agent, follow [Draft your first Terraform configuration with an agent](/docs/configuration/let-the-agent-write-your-first-terraform), then [configure the provider](#point-the-provider-at-spotlight).
 
 Otherwise, write the workspace's [export](/docs/reference/api/resource-api#export)
 into the folder where the configuration will live, usually a repository of its
@@ -64,8 +64,7 @@ It writes:
 | `memory/` | Each memory file, as `memory/<team>/<name>.md`, with the line and station keys as folders for a line's or station's memories, read with `file()` |
 | `.gitignore` | `.terraform/`, state files and `*.tfvars`, so they stay out of version control |
 
-Terraform reads every `.tf` file at the top of the folder as one module. Keep
-the files there, and do not move them into subfolders.
+Keep the `.tf` files together at the top level of the directory. Terraform treats them as one module and excludes files in subdirectories.
 
 ## Point the provider at Spotlight
 
@@ -77,13 +76,13 @@ On a [self-hosted Spotlight](/docs/reference/glossary#spotlight-address), use yo
 <Tabs items={['As yourself', 'With a workspace token']}>
 <Tab value="As yourself">
 
-Log in once. The provider needs nothing else:
+Sign in once. The provider needs nothing else:
 
 ```bash
 spotlight login
 ```
 
-The provider uses the address of your login. If you logged in to more than one
+The provider uses the address of your login. If you signed in to more than one
 address, set `SPOTLIGHT_URL` to the one to use.
 
 Do not set `SPOTLIGHT_API_TOKEN` or `SPOTLIGHT_OIDC_TRUST`. If one of them is

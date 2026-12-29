@@ -2,13 +2,12 @@
 type: how-to
 icon: SquarePen
 title: Use a fast model before the agent starts
-description: Have a fast model read a check log before a run starts and add the failing test to the run's briefing, then route events with a decision model.
+description: Summarize a failed CI check and add the relevant details to an agent’s briefing.
 ---
 
-The example fixes failed checks. Before each run at the `ci-fix` station, a
-hook gets the log of the failing check, has Cloudflare Workers AI's Clairic
-model pull out the test, the error and where it failed, and adds them to the
-run's briefing. Spotlight records what each call cost on the run. You need:
+Before each run at the `ci-fix` station, a hook fetches the failed check’s log. Cloudflare Workers AI’s Clairic model identifies the test, error, and location. The hook adds those details to the briefing so the agent can start with the failure. Spotlight records the cost of each call on the run.
+
+For this example, you’ll need the following.
 
 - Terraform set up with the Spotlight provider, using a token that has the
   `configure` and `secrets` scopes. See
@@ -97,9 +96,7 @@ Cloudflare does. The fields of `usage` are in
 
 ## Brief the run from a hook
 
-Fire the hook on `run.starting` at the `ci-fix` station. The first step gets
-the log, the second has Clairic read it, and `brief` writes what Clairic found.
-Clairic answers each field with its `value`.
+Trigger the hook on `run.starting` at the `ci-fix` station. The first step fetches the log and the second sends it to Clairic. Each field in the response contains a `value`. The `brief` step adds those findings to the briefing.
 
 ```hcl
 resource "spotlight_hook" "ci_context" {

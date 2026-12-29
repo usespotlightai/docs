@@ -2,13 +2,12 @@
 type: how-to
 icon: SquarePen
 title: Run hosts without a stored token
-description: Let hosts on Kubernetes or a cloud platform claim work with their workload's OIDC token, so they keep no Spotlight token.
+description: Authenticate hosts with workload identity so you don’t have to store a pool token.
 ---
 
-The host will present its workload's token, such as a Kubernetes projected
-service account token, where it would otherwise present a pool token. You need:
+Configure the host to present its workload token, such as a projected Kubernetes service account token, in place of a pool token. Check these prerequisites first.
 
-- To be an owner or admin of the workspace, or a
+- To be a workspace owner or admin, or a
   [workspace token](/docs/administration/issue-a-workspace-token) with the `runners`
   scope.
 - The platform's OIDC issuer URL, over https. Spotlight finds the issuer's
@@ -72,15 +71,12 @@ From the browser console, follow the pattern in
 </Tabs>
 
 If lines should send work to these hosts in particular, add `labels` to the
-trust. [Send a line's work to particular runners](/docs/hosts/place-work-on-particular-runners)
+trust. [Choose runners for a line or station](/docs/hosts/place-work-on-particular-runners)
 shows how lines name them.
 
 ## Give the workload its token
 
-Mount the platform's token for the workload into the host's file system, issued
-for the trust's audience. For Kubernetes, that is a projected service account
-token with the audience `spotlight`. Note the path it is mounted at. The
-platform may rotate the file in place.
+Mount the workload token on the host and note the file path. Its audience must match the trust. For Kubernetes, use a projected service account token with the audience `spotlight`. The platform can rotate the token at the same path.
 
 ## Start the host with the trust
 
